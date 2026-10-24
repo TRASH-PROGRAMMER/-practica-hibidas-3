@@ -1,25 +1,29 @@
 import { StyleSheet, View, Text, TouchableOpacity, Platform } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 
 export default function MenuInferior({ pantallaActual, setPantallaActual, esCliente }) {
   const items = esCliente
     ? [
-        { id: "inicio", titulo: "Portal", icono: "⌂" },
-        { id: "notificaciones", titulo: "Notificaciones", icono: "🔔" },
-        { id: "perfil", titulo: "Cuenta", icono: "○" },
+        { id: "inicio", titulo: "Portal", icono: "home-outline", iconoActivo: "home" },
+        { id: "notificaciones", titulo: "Notificaciones", icono: "notifications-outline", iconoActivo: "notifications" },
+        { id: "perfil", titulo: "Cuenta", icono: "person-outline", iconoActivo: "person" },
       ]
     : [
-        { id: "inicio", titulo: "Panel", icono: "⌂" },
-        { id: "ventas", titulo: "Ventas", icono: "$" },
-        { id: "analitica", titulo: "Analítica", icono: "▥" },
-        { id: "solicitudes", titulo: "Pagos", icono: "↗" },
-        { id: "notificaciones", titulo: "Notificaciones", icono: "🔔" },
-        { id: "perfil", titulo: "Cuenta", icono: "○" },
+        { id: "inicio", titulo: "Panel", icono: "home-outline", iconoActivo: "home" },
+        { id: "ventas", titulo: "Ventas", icono: "cash-outline", iconoActivo: "cash" },
+        { id: "analitica", titulo: "Analítica", icono: "stats-chart-outline", iconoActivo: "stats-chart" },
+        { id: "solicitudes", titulo: "Pagos", icono: "card-outline", iconoActivo: "card" },
+        { id: "notificaciones", titulo: "Notificaciones", icono: "notifications-outline", iconoActivo: "notifications" },
+        { id: "perfil", titulo: "Cuenta", icono: "person-outline", iconoActivo: "person" },
       ];
 
   return (
     <View style={styles.container}>
       {items.map((item) => {
         const activo = pantallaActual === item.id;
+        const nombreIcono = activo ? item.iconoActivo : item.icono;
+        const colorIcono = activo ? "#1f6f5b" : "#748078";
+
         return (
           <TouchableOpacity
             key={item.id}
@@ -27,7 +31,7 @@ export default function MenuInferior({ pantallaActual, setPantallaActual, esClie
             onPress={() => setPantallaActual(item.id)}
             activeOpacity={0.7}
           >
-            <Text style={styles.icono}>{item.icono}</Text>
+            <Ionicons name={nombreIcono} size={20} color={colorIcono} style={styles.icono} />
             <Text
               style={[styles.texto, activo && styles.textoActivo]}
               numberOfLines={1}

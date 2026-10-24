@@ -12,6 +12,7 @@ import {
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import Constants from "expo-constants";
+import { Ionicons } from "@expo/vector-icons";
 import Titulo from "../components/Titulo";
 
 // Handler global para asegurar que las notificaciones se muestren en primer plano
@@ -189,7 +190,7 @@ export default function NotificacionesPush({ setPantallaActual }) {
       <View style={styles.card}>
         <View style={styles.cardHeader}>
           <View style={styles.iconContainer}>
-            <Text style={styles.icon}>🔔</Text>
+            <Ionicons name="notifications" size={20} color="#1f6f5b" />
           </View>
           <View style={styles.headerText}>
             <Text style={styles.cardTitle}>Estado de conexión</Text>
@@ -207,6 +208,12 @@ export default function NotificacionesPush({ setPantallaActual }) {
           disabled={cargando}
           activeOpacity={0.8}
         >
+          <Ionicons
+            name="cloud-upload-outline"
+            size={18}
+            color="#fffdf8"
+            style={styles.iconoBoton}
+          />
           <Text style={styles.textoBotonPrincipal}>
             {cargando ? "Registrando dispositivo..." : "Solicitar permisos y obtener token"}
           </Text>
@@ -218,7 +225,13 @@ export default function NotificacionesPush({ setPantallaActual }) {
             onPress={() => Linking.openSettings()}
             activeOpacity={0.8}
           >
-            <Text style={styles.textoBotonAjustes}>⚙️ Abrir ajustes de Expo Go</Text>
+            <Ionicons
+              name="settings-outline"
+              size={16}
+              color="#92400e"
+              style={styles.iconoBoton}
+            />
+            <Text style={styles.textoBotonAjustes}>Abrir ajustes de Expo Go</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -227,7 +240,7 @@ export default function NotificacionesPush({ setPantallaActual }) {
       <View style={styles.card}>
         <View style={styles.cardHeader}>
           <View style={[styles.iconContainer, { backgroundColor: "#fef3c7" }]}>
-            <Text style={styles.icon}>🔑</Text>
+            <Ionicons name="key-outline" size={20} color="#b45309" />
           </View>
           <View style={styles.headerText}>
             <Text style={styles.cardTitle}>Expo Push Token</Text>
@@ -248,7 +261,7 @@ export default function NotificacionesPush({ setPantallaActual }) {
       <View style={styles.card}>
         <View style={styles.cardHeader}>
           <View style={[styles.iconContainer, { backgroundColor: "#e0e7ff" }]}>
-            <Text style={styles.icon}>⚡</Text>
+            <Ionicons name="flash-outline" size={20} color="#4338ca" />
           </View>
           <View style={styles.headerText}>
             <Text style={styles.cardTitle}>Prueba de aviso instantáneo</Text>
@@ -263,6 +276,12 @@ export default function NotificacionesPush({ setPantallaActual }) {
           onPress={probarNotificacionLocal}
           activeOpacity={0.8}
         >
+          <Ionicons
+            name="paper-plane-outline"
+            size={18}
+            color="#1f6f5b"
+            style={styles.iconoBoton}
+          />
           <Text style={styles.textoBotonSecundario}>
             Probar notificación local de Solicitud
           </Text>
@@ -271,7 +290,16 @@ export default function NotificacionesPush({ setPantallaActual }) {
 
       {/* Tarjeta de último aviso recibido */}
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Último aviso recibido en la app</Text>
+        <View style={styles.cardHeader}>
+          <View style={[styles.iconContainer, { backgroundColor: "#dcfce7" }]}>
+            <Ionicons name="chatbubble-ellipses-outline" size={20} color="#15803d" />
+          </View>
+          <View style={styles.headerText}>
+            <Text style={styles.cardTitle}>Último aviso recibido en la app</Text>
+            <Text style={styles.cardDescription}>Avisos capturados en tiempo real por el listener</Text>
+          </View>
+        </View>
+
         {ultimoAviso ? (
           <View style={styles.avisoBox}>
             <Text style={styles.avisoTitulo}>{ultimoAviso.titulo}</Text>
@@ -356,6 +384,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#1f6f5b",
     minHeight: 46,
     borderRadius: 10,
+    flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 16,
@@ -373,6 +402,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#dceee6",
     minHeight: 44,
     borderRadius: 10,
+    flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 16,
@@ -390,6 +420,8 @@ const styles = StyleSheet.create({
     borderColor: "#fde68a",
     paddingVertical: 10,
     borderRadius: 8,
+    flexDirection: "row",
+    justifyContent: "center",
     alignItems: "center",
     marginTop: 8,
   },
@@ -397,6 +429,9 @@ const styles = StyleSheet.create({
     color: "#92400e",
     fontSize: 12,
     fontWeight: "700",
+  },
+  iconoBoton: {
+    marginRight: 8,
   },
   tokenContainer: {
     backgroundColor: "#f6f7f2",

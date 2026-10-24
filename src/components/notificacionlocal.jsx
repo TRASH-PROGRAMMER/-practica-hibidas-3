@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
+import { Ionicons } from "@expo/vector-icons";
 
 const CANAL_ID = "recordatorios-locales";
 const MARCADOR = "recordatorio-local-perfil";
@@ -154,7 +155,7 @@ export default function NotificacionLocal() {
     <View style={styles.card}>
       <View style={styles.header}>
         <View style={styles.iconContainer}>
-          <Text style={styles.icon}>◷</Text>
+          <Ionicons name="time-outline" size={22} color="#1f6f5b" />
         </View>
         <View style={styles.headerCopy}>
           <Text style={styles.title}>Notificación local</Text>
@@ -247,7 +248,13 @@ export default function NotificacionLocal() {
           onPress={() => Linking.openSettings()}
           activeOpacity={0.8}
         >
-          <Text style={styles.settingsButtonText}>⚙️ Abrir ajustes de Expo Go</Text>
+          <Ionicons
+            name="settings-outline"
+            size={16}
+            color="#1f6f5b"
+            style={{ marginRight: 6 }}
+          />
+          <Text style={styles.settingsButtonText}>Abrir ajustes de Expo Go</Text>
         </TouchableOpacity>
       ) : null}
     </View>
@@ -330,6 +337,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     backgroundColor: "#dceee6",
     borderRadius: 8,
+    flexDirection: "row",
+    justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
     borderColor: "#1f6f5b",

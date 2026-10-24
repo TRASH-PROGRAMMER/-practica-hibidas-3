@@ -5,6 +5,7 @@ import {
   ScrollView,
   TouchableOpacity,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import Titulo from "../components/Titulo";
 
 export default function InicioScreen({ usuario, setPantallaActual }) {
@@ -48,7 +49,7 @@ export default function InicioScreen({ usuario, setPantallaActual }) {
           onPress={() => setPantallaActual && setPantallaActual("productos")}
           activeOpacity={0.8}
         >
-          <Text style={styles.accionIcono}>▣</Text>
+          <Ionicons name="cube-outline" size={26} color="#1f6f5b" style={styles.accionIcono} />
           <View style={styles.accionTextoContainer}>
             <Text style={styles.accionTitulo}>Productos</Text>
             <Text style={styles.accionSubtitulo}>Administra catálogo y existencias</Text>
@@ -60,7 +61,7 @@ export default function InicioScreen({ usuario, setPantallaActual }) {
           onPress={() => setPantallaActual && setPantallaActual("ventas")}
           activeOpacity={0.8}
         >
-          <Text style={styles.accionIcono}>$</Text>
+          <Ionicons name="cash-outline" size={26} color="#1f6f5b" style={styles.accionIcono} />
           <View style={styles.accionTextoContainer}>
             <Text style={styles.accionTitulo}>Ventas</Text>
             <Text style={styles.accionSubtitulo}>Registra pedidos y consulta ingresos</Text>
@@ -69,14 +70,14 @@ export default function InicioScreen({ usuario, setPantallaActual }) {
 
         <View style={styles.grid}>
           {[
-            ["facturas", "▤", "Facturas"],
-            ["clientes", "♙", "Clientes"],
-            ["deudas", "≡", "Deudas"],
-            ["solicitudes", "↗", "Solicitudes de pago"],
-            ["notificaciones", "🔔", "Notificaciones"],
-          ].map(([id, icon, label]) => (
+            ["facturas", "receipt-outline", "Facturas"],
+            ["clientes", "people-outline", "Clientes"],
+            ["deudas", "document-text-outline", "Deudas"],
+            ["solicitudes", "card-outline", "Solicitudes de pago"],
+            ["notificaciones", "notifications-outline", "Notificaciones"],
+          ].map(([id, iconName, label]) => (
             <TouchableOpacity key={id} style={styles.gridItem} onPress={() => setPantallaActual(id)}>
-              <Text style={styles.gridIcon}>{icon}</Text>
+              <Ionicons name={iconName} size={22} color="#c2643d" style={styles.gridIcon} />
               <Text style={styles.gridLabel}>{label}</Text>
             </TouchableOpacity>
           ))}

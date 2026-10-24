@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Alert,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import Titulo from "../components/Titulo";
 
 export default function SolicitudesScreen({ setPantallaActual }) {
@@ -74,7 +75,13 @@ export default function SolicitudesScreen({ setPantallaActual }) {
           onPress={() => setPantallaActual && setPantallaActual("notificaciones")}
           activeOpacity={0.8}
         >
-          <Text style={styles.textoBotonPush}>🔔 Configurar y probar Avisos Push</Text>
+          <Ionicons
+            name="notifications-outline"
+            size={18}
+            color="#1f6f5b"
+            style={{ marginRight: 8 }}
+          />
+          <Text style={styles.textoBotonPush}>Configurar y probar Avisos Push</Text>
         </TouchableOpacity>
 
         <Text style={styles.listaTitulo}>Actividad reciente</Text>
@@ -127,6 +134,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#dceee6",
     borderRadius: 10,
     paddingVertical: 12,
+    flexDirection: "row",
+    justifyContent: "center",
     alignItems: "center",
     marginBottom: 20,
     borderWidth: 1,
