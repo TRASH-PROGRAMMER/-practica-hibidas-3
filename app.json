@@ -28,7 +28,9 @@
         }
       ],
       "expo-notifications",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-font",
+      "expo-sqlite"
     ],
     "ios": {
       "supportsTablet": true

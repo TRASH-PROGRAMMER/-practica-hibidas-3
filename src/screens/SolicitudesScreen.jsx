@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Titulo from "../components/Titulo";
+import SolicitudesLocales from "../components/SolicitudesLocales";
 
 export default function SolicitudesScreen({ setPantallaActual }) {
   const solicitudes = [
@@ -83,6 +84,9 @@ export default function SolicitudesScreen({ setPantallaActual }) {
           />
           <Text style={styles.textoBotonPush}>Configurar y probar Avisos Push</Text>
         </TouchableOpacity>
+
+        {/* Gestor de solicitudes locales con persistencia SQLite */}
+        <SolicitudesLocales />
 
         <Text style={styles.listaTitulo}>Actividad reciente</Text>
 
