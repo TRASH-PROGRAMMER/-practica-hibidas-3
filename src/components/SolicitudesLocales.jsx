@@ -2,7 +2,10 @@ import React, { useEffect, useState } from "react";
 import {
   Alert,
   FlatList,
+  Modal,
+  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -22,6 +25,9 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
   const [panelPruebasVisible, setPanelPruebasVisible] = useState(false);
   const [ejecutandoPruebas, setEjecutandoPruebas] = useState(false);
   const [resultadosPruebas, setResultadosPruebas] = useState([]);
+
+  // Estado del visor de base de datos RAW / JSON
+  const [visorModalVisible, setVisorModalVisible] = useState(false);
 
   useEffect(() => {
     let activo = true;
@@ -44,6 +50,8 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
           );
           if (activo) {
             setSolicitudes(filas || []);
+            console.log("=== REGISTROS SQLITE LOCAL INICIALIZADOS (solicitudes.db) ===");
+            console.table(filas);
           }
         }
       } catch (error) {
@@ -65,6 +73,8 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
         "SELECT * FROM solicitudes ORDER BY id DESC"
       );
       setSolicitudes(filas || []);
+      console.log("=== REGISTROS LEÍDOS DE SQLITE LOCAL (solicitudes.db) ===");
+      console.table(filas);
     } catch (error) {
       console.error(error);
       Alert.alert("Error", "No se pudieron leer las solicitudes.");
@@ -336,6 +346,15 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
     }
   }
 
+  const imprimirConsola = () => {
+    console.log("=== EXPORTACIÓN DE TABLA SQLITE (solicitudes.db) ===");
+    console.table(solicitudes);
+    Alert.alert(
+      "Registros impresos en consola",
+      `Se imprimieron ${solicitudes.length} registros en la terminal de Metro / Expo.`
+    );
+  };
+
   const pendientes = solicitudes.filter((s) => s.sincronizado === 0).length;
 
   return (
@@ -347,7 +366,7 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
         <View style={styles.titulosEncabezado}>
           <Text style={styles.titulo}>Solicitudes locales (SQLite)</Text>
           <Text style={styles.subtitulo}>
-            Almacenamiento persistente en el dispositivo
+            Almacenamiento persistente en solicitudes.db
           </Text>
         </View>
       </View>
@@ -480,7 +499,34 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
         )}
       </View>
 
-      <Text style={styles.seccionListaTitulo}>Registros guardados</Text>
+      {/* Cabecera de Registros con herramientas de inspección SQLite */}
+      <View style={styles.cabeceraLista}>
+        <View style={styles.cabeceraListaTexto}>
+          <Text style={styles.seccionListaTitulo}>Registros en SQLite</Text>
+          <Text style={styles.seccionListaSubtitulo}>
+            {solicitudes.length} {solicitudes.length === 1 ? "fila" : "filas"} en tabla `solicitudes`
+          </Text>
+        </View>
+
+        <View style={styles.botonesHerramientasFila}>
+          <Pressable
+            style={styles.botonHerramienta}
+            onPress={() => cargar()}
+            accessibilityLabel="Recargar registros desde SQLite"
+          >
+            <Ionicons name="refresh-outline" size={16} color="#1f6f5b" />
+          </Pressable>
+
+          <Pressable
+            style={[styles.botonHerramienta, styles.botonHerramientaVer]}
+            onPress={() => setVisorModalVisible(true)}
+            accessibilityLabel="Ver tabla cruda SQLite"
+          >
+            <Ionicons name="eye-outline" size={15} color="#1f6f5b" />
+            <Text style={styles.textoBotonHerramienta}>Ver tabla</Text>
+          </Pressable>
+        </View>
+      </View>
 
       {/* 
         scrollEnabled={scrollEnabled} (por defecto false) evita anidar un FlatList 
@@ -494,13 +540,26 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
         nestedScrollEnabled={false}
         ListEmptyComponent={
           <View style={styles.vacioContenedor}>
-            <Text style={styles.vacioTexto}>No existen solicitudes guardadas.</Text>
+            <Ionicons name="file-tray-outline" size={28} color="#9aa59d" />
+            <Text style={styles.vacioTexto}>
+              No existen solicitudes guardadas en SQLite.
+            </Text>
+            <Text style={styles.vacioSubtexto}>
+              Escribe un asunto y descripción arriba y pulsa Guardar.
+            </Text>
           </View>
         }
         renderItem={({ item }) => (
           <View style={styles.tarjeta}>
             <View style={styles.tarjetaHeader}>
-              <Text style={styles.negrita}>{item.asunto}</Text>
+              <View style={styles.tituloFila}>
+                <View style={styles.idBadge}>
+                  <Text style={styles.idBadgeTexto}>#{item.id}</Text>
+                </View>
+                <Text style={styles.negrita} numberOfLines={2}>
+                  {item.asunto}
+                </Text>
+              </View>
               <View
                 style={[
                   styles.badge,
@@ -524,6 +583,12 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
 
             <Text style={styles.descripcionTexto}>{item.descripcion}</Text>
 
+            <View style={styles.metaFila}>
+              <Text style={styles.metaColumna}>
+                sincronizado: <Text style={styles.metaValor}>{item.sincronizado}</Text>
+              </Text>
+            </View>
+
             <View style={styles.fila}>
               <Pressable
                 style={styles.accionBoton}
@@ -545,6 +610,105 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
           </View>
         )}
       />
+
+      {/* Modal Visor de Base de Datos SQLite (RAW / JSON / Tabla) */}
+      <Modal
+        visible={visorModalVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setVisorModalVisible(false)}
+      >
+        <View style={styles.modalFondo}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <View style={styles.modalHeaderTitulo}>
+                <Ionicons name="server" size={20} color="#1f6f5b" />
+                <View>
+                  <Text style={styles.modalTitulo}>Visor de base de datos SQLite</Text>
+                  <Text style={styles.modalSubtitulo}>
+                    Archivo: solicitudes.db · Tabla: solicitudes
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                style={styles.modalCerrar}
+                onPress={() => setVisorModalVisible(false)}
+              >
+                <Ionicons name="close" size={22} color="#748078" />
+              </Pressable>
+            </View>
+
+            <ScrollView contentContainerStyle={styles.modalCuerpo}>
+              <View style={styles.esquemaBox}>
+                <Text style={styles.esquemaTitulo}>Esquema de la tabla:</Text>
+                <Text style={styles.codigoEsquema}>
+                  CREATE TABLE solicitudes ({"\n"}
+                  {"  "}id INTEGER PRIMARY KEY AUTOINCREMENT,{"\n"}
+                  {"  "}asunto TEXT NOT NULL,{"\n"}
+                  {"  "}descripcion TEXT NOT NULL,{"\n"}
+                  {"  "}sincronizado INTEGER NOT NULL DEFAULT 0{"\n"}
+                  );
+                </Text>
+              </View>
+
+              <View style={styles.modalStatsFila}>
+                <View style={styles.statBox}>
+                  <Text style={styles.statNumero}>{solicitudes.length}</Text>
+                  <Text style={styles.statEtiqueta}>Total filas</Text>
+                </View>
+                <View style={styles.statBox}>
+                  <Text style={styles.statNumero}>{pendientes}</Text>
+                  <Text style={styles.statEtiqueta}>Pendientes (0)</Text>
+                </View>
+                <View style={styles.statBox}>
+                  <Text style={styles.statNumero}>
+                    {solicitudes.length - pendientes}
+                  </Text>
+                  <Text style={styles.statEtiqueta}>Sincronizados (1)</Text>
+                </View>
+              </View>
+
+              <Text style={styles.modalSeccionTitulo}>
+                Filas almacenadas en SQLite ({solicitudes.length}):
+              </Text>
+
+              {solicitudes.length === 0 ? (
+                <Text style={styles.modalVacio}>
+                  La tabla solicitudes está actualmente vacía.
+                </Text>
+              ) : (
+                solicitudes.map((fila) => (
+                  <View key={fila.id} style={styles.filaRaw}>
+                    <View style={styles.filaRawHeader}>
+                      <Text style={styles.filaRawId}>Fila #{fila.id}</Text>
+                      <Text style={styles.filaRawSinc}>
+                        sincronizado: {fila.sincronizado}
+                      </Text>
+                    </View>
+                    <Text style={styles.filaRawAsunto}>
+                      asunto: <Text style={styles.filaRawValor}>{fila.asunto}</Text>
+                    </Text>
+                    <Text style={styles.filaRawDesc}>
+                      descripcion:{" "}
+                      <Text style={styles.filaRawValor}>{fila.descripcion}</Text>
+                    </Text>
+                  </View>
+                ))
+              )}
+
+              <Pressable
+                style={styles.botonImprimirConsola}
+                onPress={imprimirConsola}
+              >
+                <Ionicons name="terminal-outline" size={16} color="#1f6f5b" />
+                <Text style={styles.textoBotonImprimir}>
+                  Imprimir tabla en consola de Metro
+                </Text>
+              </Pressable>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -756,25 +920,74 @@ const styles = StyleSheet.create({
     marginTop: 2,
     lineHeight: 15,
   },
+  cabeceraLista: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 10,
+    marginTop: 4,
+  },
+  cabeceraListaTexto: {
+    flex: 1,
+  },
   seccionListaTitulo: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "700",
     color: "#20352f",
-    marginBottom: 8,
   },
-  vacioContenedor: {
-    paddingVertical: 14,
+  seccionListaSubtitulo: {
+    fontSize: 11,
+    color: "#748078",
+    marginTop: 1,
+  },
+  botonesHerramientasFila: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  botonHerramienta: {
+    backgroundColor: "#f0fdf4",
+    borderWidth: 1,
+    borderColor: "#bbf7d0",
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 7,
+    justifyContent: "center",
     alignItems: "center",
   },
+  botonHerramientaVer: {
+    flexDirection: "row",
+    gap: 4,
+  },
+  textoBotonHerramienta: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#1f6f5b",
+  },
+  vacioContenedor: {
+    paddingVertical: 24,
+    alignItems: "center",
+    backgroundColor: "#f8fafc",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    borderStyle: "dashed",
+    marginVertical: 4,
+  },
   vacioTexto: {
-    color: "#748078",
+    color: "#475569",
     fontSize: 13,
-    fontStyle: "italic",
+    fontWeight: "600",
+    marginTop: 6,
+  },
+  vacioSubtexto: {
+    color: "#94a3b8",
+    fontSize: 11,
+    marginTop: 2,
   },
   tarjeta: {
     backgroundColor: "#ffffff",
     borderWidth: 1,
-    borderColor: "#e2e8f0",
+    borderColor: "#e2e5dc",
     padding: 12,
     borderRadius: 8,
     marginBottom: 8,
@@ -785,18 +998,48 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     marginBottom: 4,
   },
+  tituloFila: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    marginRight: 8,
+  },
+  idBadge: {
+    backgroundColor: "#e0e7ff",
+    borderRadius: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    marginRight: 6,
+  },
+  idBadgeTexto: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#4338ca",
+  },
   negrita: {
     fontWeight: "700",
     fontSize: 14,
     color: "#1e293b",
     flex: 1,
-    marginRight: 8,
   },
   descripcionTexto: {
     fontSize: 13,
     color: "#64748b",
     lineHeight: 18,
     marginBottom: 6,
+  },
+  metaFila: {
+    flexDirection: "row",
+    marginBottom: 4,
+  },
+  metaColumna: {
+    fontSize: 11,
+    color: "#94a3b8",
+    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+  },
+  metaValor: {
+    color: "#475569",
+    fontWeight: "600",
   },
   badge: {
     paddingHorizontal: 8,
@@ -839,5 +1082,157 @@ const styles = StyleSheet.create({
   },
   accionEliminar: {
     color: "#b65335",
+  },
+  // Estilos del Modal Visor de Base de Datos
+  modalFondo: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.45)",
+    justifyContent: "flex-end",
+  },
+  modalCard: {
+    backgroundColor: "#ffffff",
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    maxHeight: "85%",
+    paddingTop: 16,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#e2e8f0",
+  },
+  modalHeaderTitulo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  modalTitulo: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#1e293b",
+  },
+  modalSubtitulo: {
+    fontSize: 11,
+    color: "#64748b",
+  },
+  modalCerrar: {
+    padding: 4,
+  },
+  modalCuerpo: {
+    padding: 16,
+    paddingBottom: 32,
+  },
+  esquemaBox: {
+    backgroundColor: "#f8fafc",
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 12,
+  },
+  esquemaTitulo: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#334155",
+    marginBottom: 4,
+  },
+  codigoEsquema: {
+    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+    fontSize: 11,
+    color: "#0f172a",
+    lineHeight: 16,
+  },
+  modalStatsFila: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 14,
+  },
+  statBox: {
+    flex: 1,
+    backgroundColor: "#f1f5f9",
+    borderRadius: 8,
+    paddingVertical: 8,
+    alignItems: "center",
+  },
+  statNumero: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#1f6f5b",
+  },
+  statEtiqueta: {
+    fontSize: 10,
+    color: "#64748b",
+    marginTop: 2,
+  },
+  modalSeccionTitulo: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#1e293b",
+    marginBottom: 8,
+  },
+  modalVacio: {
+    fontStyle: "italic",
+    color: "#64748b",
+    fontSize: 12,
+    paddingVertical: 12,
+    textAlign: "center",
+  },
+  filaRaw: {
+    backgroundColor: "#f8fafc",
+    borderLeftWidth: 3,
+    borderLeftColor: "#1f6f5b",
+    borderRadius: 6,
+    padding: 10,
+    marginBottom: 8,
+  },
+  filaRawHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
+  filaRawId: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#4338ca",
+  },
+  filaRawSinc: {
+    fontSize: 11,
+    color: "#64748b",
+    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+  },
+  filaRawAsunto: {
+    fontSize: 12,
+    color: "#64748b",
+    marginBottom: 2,
+  },
+  filaRawDesc: {
+    fontSize: 12,
+    color: "#64748b",
+  },
+  filaRawValor: {
+    color: "#0f172a",
+    fontWeight: "600",
+  },
+  botonImprimirConsola: {
+    marginTop: 14,
+    backgroundColor: "#dceee6",
+    borderWidth: 1,
+    borderColor: "#b6d8cc",
+    paddingVertical: 11,
+    borderRadius: 8,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 6,
+  },
+  textoBotonImprimir: {
+    color: "#1f6f5b",
+    fontSize: 13,
+    fontWeight: "700",
   },
 });
