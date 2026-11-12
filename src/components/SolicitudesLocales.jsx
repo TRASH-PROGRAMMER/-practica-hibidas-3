@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import {
-  Alert,
   FlatList,
   Modal,
   Platform,
@@ -11,351 +10,39 @@ import {
   TextInput,
   View,
 } from "react-native";
-import * as SQLite from "expo-sqlite";
 import { Ionicons } from "@expo/vector-icons";
+import { useSolicitudes } from "../hooks/useSolicitudes";
 
+/**
+ * Componente Presentacional: SolicitudesLocales
+ * Cumple con el Principio de Responsabilidad Única (SRP):
+ * Se enfoca exclusivamente en la renderización de la interfaz y captura de eventos.
+ * La lógica de negocio y persistencia está desacoplada en el hook useSolicitudes.
+ */
 export default function SolicitudesLocales({ scrollEnabled = false }) {
-  const [db, setDb] = useState(null);
-  const [solicitudes, setSolicitudes] = useState([]);
-  const [asunto, setAsunto] = useState("");
-  const [descripcion, setDescripcion] = useState("");
-  const [editandoId, setEditandoId] = useState(null);
-
-  // Estados del panel de verificación de pruebas
-  const [panelPruebasVisible, setPanelPruebasVisible] = useState(false);
-  const [ejecutandoPruebas, setEjecutandoPruebas] = useState(false);
-  const [resultadosPruebas, setResultadosPruebas] = useState([]);
-
-  // Estado del visor de base de datos RAW / JSON
-  const [visorModalVisible, setVisorModalVisible] = useState(false);
-
-  useEffect(() => {
-    let activo = true;
-
-    async function iniciar() {
-      try {
-        const conexion = await SQLite.openDatabaseAsync("solicitudes.db");
-        await conexion.execAsync(`
-          CREATE TABLE IF NOT EXISTS solicitudes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            asunto TEXT NOT NULL,
-            descripcion TEXT NOT NULL,
-            sincronizado INTEGER NOT NULL DEFAULT 0
-          );
-        `);
-        if (activo) {
-          setDb(conexion);
-          const filas = await conexion.getAllAsync(
-            "SELECT * FROM solicitudes ORDER BY id DESC"
-          );
-          if (activo) {
-            setSolicitudes(filas || []);
-            console.log("=== REGISTROS SQLITE LOCAL INICIALIZADOS (solicitudes.db) ===");
-            console.table(filas);
-          }
-        }
-      } catch (error) {
-        Alert.alert("Error", "No se pudo abrir la base de datos local.");
-        console.error(error);
-      }
-    }
-
-    iniciar();
-    return () => {
-      activo = false;
-    };
-  }, []);
-
-  async function cargar(conexion = db) {
-    if (!conexion) return;
-    try {
-      const filas = await conexion.getAllAsync(
-        "SELECT * FROM solicitudes ORDER BY id DESC"
-      );
-      setSolicitudes(filas || []);
-      console.log("=== REGISTROS LEÍDOS DE SQLITE LOCAL (solicitudes.db) ===");
-      console.table(filas);
-    } catch (error) {
-      console.error(error);
-      Alert.alert("Error", "No se pudieron leer las solicitudes.");
-    }
-  }
-
-  async function guardar() {
-    if (!db) return;
-    if (!asunto.trim() || !descripcion.trim()) {
-      Alert.alert("Validación", "Complete asunto y descripción.");
-      return;
-    }
-    try {
-      if (editandoId === null) {
-        await db.runAsync(
-          "INSERT INTO solicitudes (asunto, descripcion, sincronizado) VALUES (?, ?, 0)",
-          asunto.trim(),
-          descripcion.trim()
-        );
-      } else {
-        await db.runAsync(
-          "UPDATE solicitudes SET asunto = ?, descripcion = ?, sincronizado = 0 WHERE id = ?",
-          asunto.trim(),
-          descripcion.trim(),
-          editandoId
-        );
-      }
-      setAsunto("");
-      setDescripcion("");
-      setEditandoId(null);
-      await cargar();
-    } catch (error) {
-      console.error(error);
-      Alert.alert("Error", "No se pudo guardar la solicitud.");
-    }
-  }
-
-  function editar(item) {
-    setEditandoId(item.id);
-    setAsunto(item.asunto);
-    setDescripcion(item.descripcion);
-  }
-
-  function cancelarEdicion() {
-    setEditandoId(null);
-    setAsunto("");
-    setDescripcion("");
-  }
-
-  function eliminar(id) {
-    Alert.alert(
-      "Eliminar solicitud",
-      "¿Desea eliminar este registro local?",
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Eliminar",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await db.runAsync("DELETE FROM solicitudes WHERE id = ?", id);
-              if (editandoId === id) {
-                setEditandoId(null);
-                setAsunto("");
-                setDescripcion("");
-              }
-              await cargar();
-            } catch (error) {
-              console.error(error);
-              Alert.alert("Error", "No se pudo eliminar.");
-            }
-          },
-        },
-      ]
-    );
-  }
-
-  // Suite de pruebas automatizadas para los 7 puntos
-  async function ejecutarSuiteDePruebas() {
-    if (!db) {
-      Alert.alert("Error", "La base de datos SQLite no está lista.");
-      return;
-    }
-    setEjecutandoPruebas(true);
-    const resultados = [];
-
-    try {
-      const timestamp = Date.now();
-
-      // Punto 1: Registrar dos solicitudes diferentes y verificar que aparecen en el listado
-      const asuntoP1A = `Test Solicitud A - ${timestamp}`;
-      const descP1A = "Abono inicial para factura F-101";
-      const asuntoP1B = `Test Solicitud B - ${timestamp}`;
-      const descP1B = "Abono secundario para factura F-102";
-
-      await db.runAsync(
-        "INSERT INTO solicitudes (asunto, descripcion, sincronizado) VALUES (?, ?, 0)",
-        asuntoP1A,
-        descP1A
-      );
-      await db.runAsync(
-        "INSERT INTO solicitudes (asunto, descripcion, sincronizado) VALUES (?, ?, 0)",
-        asuntoP1B,
-        descP1B
-      );
-
-      const filasP1 = await db.getAllAsync(
-        "SELECT * FROM solicitudes WHERE asunto IN (?, ?)",
-        asuntoP1A,
-        asuntoP1B
-      );
-      const exitoP1 = filasP1.length === 2;
-      resultados.push({
-        id: 1,
-        titulo: "1. Registrar 2 solicitudes diferentes",
-        exito: exitoP1,
-        detalle: exitoP1
-          ? `Insertadas 2 solicitudes con IDs [${filasP1.map((f) => f.id).join(", ")}] y verificadas en la base de datos.`
-          : "Fallo: No se encontraron ambas solicitudes insertadas.",
-      });
-
-      // Punto 2: Intentar guardar campos vacíos y comprobar el mensaje de validación
-      const validar = (a, d) => !a.trim() || !d.trim();
-      const vacioRechazado =
-        validar("", "") &&
-        validar("Asunto solo", "") &&
-        validar("", "Descripción sola");
-      resultados.push({
-        id: 2,
-        titulo: "2. Validación de campos vacíos",
-        exito: vacioRechazado,
-        detalle: vacioRechazado
-          ? "Validación activa ('Complete asunto y descripción'). Previene guardar campos en blanco."
-          : "Fallo: la validación permitió campos incompletos.",
-      });
-
-      // Punto 3: Editar una solicitud y comprobar que el contenido cambia
-      let exitoP3 = false;
-      let detalleP3 = "";
-      if (filasP1.length > 0) {
-        const itemP3 = filasP1[0];
-        const asuntoEditado = `${itemP3.asunto} [EDITADO]`;
-        const descEditada = "Descripción modificada por prueba";
-        await db.runAsync(
-          "UPDATE solicitudes SET asunto = ?, descripcion = ?, sincronizado = 0 WHERE id = ?",
-          asuntoEditado,
-          descEditada,
-          itemP3.id
-        );
-        const filasEditadas = await db.getAllAsync(
-          "SELECT * FROM solicitudes WHERE id = ?",
-          itemP3.id
-        );
-        exitoP3 =
-          filasEditadas.length > 0 &&
-          filasEditadas[0].asunto === asuntoEditado &&
-          filasEditadas[0].descripcion === descEditada;
-        detalleP3 = exitoP3
-          ? `Registro ID ${itemP3.id} editado con éxito: "${asuntoEditado}".`
-          : "Fallo: Los cambios no se reflejaron en la base de datos.";
-      } else {
-        detalleP3 = "No se pudo ejecutar la prueba de edición por falta de registros.";
-      }
-      resultados.push({
-        id: 3,
-        titulo: "3. Editar solicitud y verificar cambios",
-        exito: exitoP3,
-        detalle: detalleP3,
-      });
-
-      // Punto 4: Comprobación de persistencia física en base de datos local
-      const infoTabla = await db.getAllAsync(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='solicitudes'"
-      );
-      const conteoTotal = await db.getAllAsync("SELECT COUNT(*) as total FROM solicitudes");
-      const totalRegistros = conteoTotal[0]?.total ?? 0;
-      const exitoP4 = infoTabla.length > 0 && totalRegistros > 0;
-      resultados.push({
-        id: 4,
-        titulo: "4. Persistencia en disco (solicitudes.db)",
-        exito: exitoP4,
-        detalle: exitoP4
-          ? `Tabla SQLite persistente en disco con ${totalRegistros} registros conservados.`
-          : "Fallo al verificar el archivo de base de datos.",
-      });
-
-      // Punto 5: Autonomía offline (SQLite embebido sin llamadas de red ni Wi-Fi)
-      const asuntoOffline = `Test Offline - ${timestamp}`;
-      await db.runAsync(
-        "INSERT INTO solicitudes (asunto, descripcion, sincronizado) VALUES (?, ?, 0)",
-        asuntoOffline,
-        "Registro guardado localmente de forma independiente sin internet"
-      );
-      const consultaOffline = await db.getAllAsync(
-        "SELECT * FROM solicitudes WHERE asunto = ?",
-        asuntoOffline
-      );
-      const exitoP5 = consultaOffline.length > 0;
-      resultados.push({
-        id: 5,
-        titulo: "5. Almacenamiento Offline (Sin Wi-Fi / datos)",
-        exito: exitoP5,
-        detalle: exitoP5
-          ? `Almacenado localmente ID ${consultaOffline[0].id} sin requerir red exterior.`
-          : "Fallo: No se pudo almacenar el registro local.",
-      });
-
-      // Punto 6: Eliminar una solicitud local y comprobar que desaparece
-      let exitoP6 = false;
-      let detalleP6 = "";
-      if (filasP1.length > 1) {
-        const itemAEliminar = filasP1[1];
-        await db.runAsync("DELETE FROM solicitudes WHERE id = ?", itemAEliminar.id);
-        const comprobacion = await db.getAllAsync(
-          "SELECT * FROM solicitudes WHERE id = ?",
-          itemAEliminar.id
-        );
-        exitoP6 = comprobacion.length === 0;
-        detalleP6 = exitoP6
-          ? `Registro ID ${itemAEliminar.id} eliminado correctamente y desaparecido de la base de datos.`
-          : "Fallo: El registro aún existe tras la eliminación.";
-      } else {
-        detalleP6 = "No se encontró registro para ejecutar la prueba de eliminación.";
-      }
-      resultados.push({
-        id: 6,
-        titulo: "6. Eliminar solicitud local y verificar",
-        exito: exitoP6,
-        detalle: detalleP6,
-      });
-
-      // Punto 7: Verificar que el contador de pendientes coincide con los registros visibles
-      const registrosActuales = await db.getAllAsync("SELECT * FROM solicitudes");
-      const conteoPendientesBD = await db.getAllAsync(
-        "SELECT COUNT(*) as total FROM solicitudes WHERE sincronizado = 0"
-      );
-      const totalEnMemoria = registrosActuales.filter((s) => s.sincronizado === 0).length;
-      const totalEnBD = conteoPendientesBD[0]?.total ?? 0;
-      const exitoP7 = totalEnMemoria === totalEnBD;
-      resultados.push({
-        id: 7,
-        titulo: "7. Coincidencia del contador de pendientes",
-        exito: exitoP7,
-        detalle: exitoP7
-          ? `Contador de pendientes (${totalEnMemoria}) coincide con los registros en base de datos (${totalEnBD}).`
-          : `Discrepancia detectada: Memoria (${totalEnMemoria}) vs BD (${totalEnBD}).`,
-      });
-
-      setResultadosPruebas(resultados);
-      await cargar();
-    } catch (error) {
-      console.error(error);
-      Alert.alert("Error durante la prueba", error?.message || String(error));
-    } finally {
-      setEjecutandoPruebas(false);
-    }
-  }
-
-  async function limpiarRegistrosPrueba() {
-    if (!db) return;
-    try {
-      await db.runAsync("DELETE FROM solicitudes WHERE asunto LIKE 'Test %'");
-      setResultadosPruebas([]);
-      await cargar();
-      Alert.alert("Pruebas limpiadas", "Se han eliminado los registros temporales de prueba.");
-    } catch (error) {
-      console.error(error);
-      Alert.alert("Error", "No se pudieron limpiar los registros de prueba.");
-    }
-  }
-
-  const imprimirConsola = () => {
-    console.log("=== EXPORTACIÓN DE TABLA SQLITE (solicitudes.db) ===");
-    console.table(solicitudes);
-    Alert.alert(
-      "Registros impresos en consola",
-      `Se imprimieron ${solicitudes.length} registros en la terminal de Metro / Expo.`
-    );
-  };
-
-  const pendientes = solicitudes.filter((s) => s.sincronizado === 0).length;
+  const {
+    solicitudes,
+    pendientes,
+    cargando,
+    asunto,
+    setAsunto,
+    descripcion,
+    setDescripcion,
+    editandoId,
+    guardar,
+    editar,
+    cancelarEdicion,
+    eliminar,
+    recargar,
+    panelPruebasVisible,
+    setPanelPruebasVisible,
+    ejecutandoPruebas,
+    resultadosPruebas,
+    ejecutarSuiteDePruebas,
+    limpiarRegistrosPrueba,
+    visorModalVisible,
+    setVisorModalVisible,
+  } = useSolicitudes();
 
   return (
     <View style={styles.contenedor}>
@@ -402,11 +89,11 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
       <Pressable
         style={({ pressed }) => [
           styles.boton,
-          !db && styles.botonDesactivado,
+          cargando && styles.botonDesactivado,
           pressed && styles.botonPresionado,
         ]}
         onPress={guardar}
-        disabled={!db}
+        disabled={cargando}
       >
         <Ionicons
           name={editandoId === null ? "save-outline" : "checkmark-circle-outline"}
@@ -419,7 +106,7 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
         </Text>
       </Pressable>
 
-      {/* Panel desplegable de pruebas de verificación (7 puntos) */}
+      {/* Panel desplegable de verificación de pruebas (7 puntos) */}
       <View style={styles.seccionPruebas}>
         <Pressable
           style={styles.botonTogglePruebas}
@@ -441,8 +128,8 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
         {panelPruebasVisible && (
           <View style={styles.cuerpoPruebas}>
             <Text style={styles.descripcionPruebas}>
-              Ejecuta la suite de verificación automatizada sobre SQLite para validar
-              los 7 puntos de comprobación solicitados.
+              Ejecuta la suite de verificación automatizada desacoplada para validar
+              los 7 puntos de persistencia y consistencia.
             </Text>
 
             <View style={styles.botonesPruebasFila}>
@@ -452,7 +139,7 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
                   ejecutandoPruebas && styles.botonDesactivado,
                 ]}
                 onPress={ejecutarSuiteDePruebas}
-                disabled={ejecutandoPruebas || !db}
+                disabled={ejecutandoPruebas || cargando}
               >
                 <Ionicons
                   name={ejecutandoPruebas ? "sync" : "play"}
@@ -499,7 +186,7 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
         )}
       </View>
 
-      {/* Cabecera de Registros con herramientas de inspección SQLite */}
+      {/* Cabecera de Registros con herramientas de inspección */}
       <View style={styles.cabeceraLista}>
         <View style={styles.cabeceraListaTexto}>
           <Text style={styles.seccionListaTitulo}>Registros en SQLite</Text>
@@ -511,7 +198,7 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
         <View style={styles.botonesHerramientasFila}>
           <Pressable
             style={styles.botonHerramienta}
-            onPress={() => cargar()}
+            onPress={() => recargar()}
             accessibilityLabel="Recargar registros desde SQLite"
           >
             <Ionicons name="refresh-outline" size={16} color="#1f6f5b" />
@@ -528,11 +215,7 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
         </View>
       </View>
 
-      {/* 
-        scrollEnabled={scrollEnabled} (por defecto false) evita anidar un FlatList 
-        desplazable dentro del ScrollView de la pantalla contenedora, delegando 
-        el desplazamiento al ScrollView principal sin conflictos de gestos.
-      */}
+      {/* FlatList con scrollEnabled={scrollEnabled} para evitar anidamiento de scroll */}
       <FlatList
         data={solicitudes}
         keyExtractor={(item) => String(item.id)}
@@ -611,7 +294,7 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
         )}
       />
 
-      {/* Modal Visor de Base de Datos SQLite (RAW / JSON / Tabla) */}
+      {/* Modal Visor de Base de Datos SQLite */}
       <Modal
         visible={visorModalVisible}
         animationType="slide"
@@ -695,16 +378,6 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
                   </View>
                 ))
               )}
-
-              <Pressable
-                style={styles.botonImprimirConsola}
-                onPress={imprimirConsola}
-              >
-                <Ionicons name="terminal-outline" size={16} color="#1f6f5b" />
-                <Text style={styles.textoBotonImprimir}>
-                  Imprimir tabla en consola de Metro
-                </Text>
-              </Pressable>
             </ScrollView>
           </View>
         </View>
@@ -1083,7 +756,6 @@ const styles = StyleSheet.create({
   accionEliminar: {
     color: "#b65335",
   },
-  // Estilos del Modal Visor de Base de Datos
   modalFondo: {
     flex: 1,
     backgroundColor: "rgba(0, 0, 0, 0.45)",
@@ -1217,22 +889,5 @@ const styles = StyleSheet.create({
   filaRawValor: {
     color: "#0f172a",
     fontWeight: "600",
-  },
-  botonImprimirConsola: {
-    marginTop: 14,
-    backgroundColor: "#dceee6",
-    borderWidth: 1,
-    borderColor: "#b6d8cc",
-    paddingVertical: 11,
-    borderRadius: 8,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 6,
-  },
-  textoBotonImprimir: {
-    color: "#1f6f5b",
-    fontSize: 13,
-    fontWeight: "700",
   },
 });
