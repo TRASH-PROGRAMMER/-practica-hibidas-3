@@ -14,10 +14,12 @@ import Titulo from "../components/Titulo";
 import SensorUbicacion from "../components/sensorUbicacion";
 import SensorMovimiento from "../components/sensormovimiento";
 import NotificacionLocal from "../components/notificacionlocal";
+import { useGestion } from "../context/GestionContext";
 
 export default function PerfilScreen({ usuario, onLogout }) {
   const correo = usuario?.correo || "yo@live.uleam.edu.ec";
   const esCliente = usuario?.rol === "Cliente";
+  const { metricas, modulos } = useGestion();
   const [fotoPerfil, setFotoPerfil] = useState(usuario?.foto || null);
   const [fotoPendiente, setFotoPendiente] = useState(null);
   const [origenFoto, setOrigenFoto] = useState(null);
@@ -150,12 +152,18 @@ export default function PerfilScreen({ usuario, onLogout }) {
 
         <View style={styles.infoFila}>
           <Text style={styles.infoLabel}>{esCliente ? "Compras:" : "Clientes:"}</Text>
-          <Text style={styles.infoValor}>{esCliente ? "3 realizadas" : "28 registrados"}</Text>
+          <Text style={styles.infoValor}>
+            {esCliente ? "3 realizadas" : `${metricas.totalClientes} registrados`}
+          </Text>
         </View>
 
         <View style={styles.infoFila}>
           <Text style={styles.infoLabel}>{esCliente ? "Facturas:" : "Productos:"}</Text>
-          <Text style={styles.infoValor}>{esCliente ? "3 disponibles" : "42 activos"}</Text>
+          <Text style={styles.infoValor}>
+            {esCliente
+              ? `${modulos.facturas?.length || 3} disponibles`
+              : `${metricas.productosActivos} activos`}
+          </Text>
         </View>
 
         <View style={styles.infoFila}>

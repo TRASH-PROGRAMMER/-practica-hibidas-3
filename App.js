@@ -18,6 +18,7 @@ import PortalClienteScreen from "./src/screens/PortalClienteScreen";
 import AnaliticaScreen from "./src/screens/AnaliticaScreen";
 import NotificacionesPush from "./src/screens/NotificacionesPush";
 import MenuInferior from "./src/components/MenuInferior";
+import { GestionProvider } from "./src/context/GestionContext";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -98,22 +99,24 @@ export default function App() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar style="dark" />
+    <GestionProvider>
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar style="dark" />
 
-      {!isLoggedIn ? (
-        <LoginScreen onLogin={handleLogin} />
-      ) : (
-        <View style={styles.container}>
-          <View style={styles.screenContainer}>{renderPantalla()}</View>
-          <MenuInferior
-            pantallaActual={pantallaActual}
-            setPantallaActual={setPantallaActual}
-            esCliente={usuario?.rol === "Cliente"}
-          />
-        </View>
-      )}
-    </SafeAreaView>
+        {!isLoggedIn ? (
+          <LoginScreen onLogin={handleLogin} />
+        ) : (
+          <View style={styles.container}>
+            <View style={styles.screenContainer}>{renderPantalla()}</View>
+            <MenuInferior
+              pantallaActual={pantallaActual}
+              setPantallaActual={setPantallaActual}
+              esCliente={usuario?.rol === "Cliente"}
+            />
+          </View>
+        )}
+      </SafeAreaView>
+    </GestionProvider>
   );
 }
 

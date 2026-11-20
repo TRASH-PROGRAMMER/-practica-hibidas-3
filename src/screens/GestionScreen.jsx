@@ -13,68 +13,30 @@ import {
   Switch,
 } from "react-native";
 import Titulo from "../components/Titulo";
-
-const MODULES = {
-  ventas: {
-    title: "Ventas",
-    subtitle: "Registra pedidos y consulta ingresos",
-    action: "Registrar venta",
-    emptyLabel: "ventas",
-    items: [
-      { id: "V-018", name: "Venta V-018", detail: "María González · 02 oct 2026", value: "$42.75" },
-      { id: "V-017", name: "Venta V-017", detail: "Carlos Mendoza · 02 oct 2026", value: "$18.50" },
-      { id: "V-016", name: "Venta V-016", detail: "Cliente mostrador · 02 oct 2026", value: "$27.90" },
-    ],
-  },
-  productos: {
-    title: "Productos",
-    subtitle: "Controla tu catálogo y existencias",
-    action: "Nuevo producto",
-    emptyLabel: "productos",
-    items: [
-      { id: "1", code: "CAF-500", name: "Café molido 500 g", detail: "SKU CAF-500 · 24 unidades · Alimentos · Activo", value: "$8.50", stock: 24, category: "Alimentos", active: true },
-      { id: "2", code: "PAN-001", name: "Pan artesanal", detail: "SKU PAN-001 · 12 unidades · Panadería · Activo", value: "$2.25", stock: 12, category: "Panadería", active: true },
-      { id: "3", code: "MER-250", name: "Mermelada casera", detail: "SKU MER-250 · 8 unidades · Conservas · Activo", value: "$4.00", stock: 8, category: "Conservas", active: true },
-    ],
-  },
-  facturas: {
-    title: "Facturas",
-    subtitle: "Consulta y comparte comprobantes",
-    action: "Nueva factura",
-    emptyLabel: "facturas",
-    items: [
-      { id: "F-1048", name: "Factura F-1048", detail: "María González · 02 oct 2026", value: "$42.75" },
-      { id: "F-1047", name: "Factura F-1047", detail: "Carlos Mendoza · 01 oct 2026", value: "$18.50" },
-      { id: "F-1046", name: "Factura F-1046", detail: "Tienda La Esquina · 30 sep 2026", value: "$76.20" },
-    ],
-  },
-  clientes: {
-    title: "Clientes",
-    subtitle: "Gestiona tu cartera de clientes",
-    action: "Nuevo cliente",
-    emptyLabel: "clientes",
-    items: [
-      { id: "1", name: "María González", detail: "maria@email.com · 5 compras", value: "$42.75" },
-      { id: "2", name: "Carlos Mendoza", detail: "carlos@email.com · 3 compras", value: "$18.50" },
-      { id: "3", name: "Tienda La Esquina", detail: "contacto@esquina.com · 12 compras", value: "$76.20" },
-    ],
-  },
-  deudas: {
-    title: "Deudas",
-    subtitle: "Da seguimiento a saldos pendientes",
-    action: "Registrar abono",
-    emptyLabel: "deudas",
-    items: [
-      { id: "1", name: "María González", detail: "Vence el 08 oct 2026", value: "$24.00" },
-      { id: "2", name: "Carlos Mendoza", detail: "Vence el 12 oct 2026", value: "$65.50" },
-    ],
-  },
-};
+import { useGestion } from "../context/GestionContext";
 
 export default function GestionScreen({ modulo, setPantallaActual }) {
-  const [items, setItems] = useState(MODULES[modulo].items);
-  const [modalVisible, setModalVisible] = useState(false);
-  const [formulario, setFormulario] = useState({
+  const {
+    modulos,
+    configModulos,
+    agregarProducto,
+    crearRegistro,
+    eliminarRegistro,
+    registrarAbono,
+  } = useGestion();
+
+  const config = configModulos[modulo] || {
+    title: "Gestión",
+    subtitle: "Módulo administrativo",
+    action: "Nuevo registro",
+    emptyLabel: "registros",
+  };
+
+  const items = modulos[modulo] || [];
+
+  // Modal para Productos
+  const [modalProductoVisible, setModalProductoVisible] = useState(false);
+  const [formularioProducto, setFormularioProducto] = useState({
     codigo: "",
     nombre: "",
     precio: "",
@@ -82,36 +44,68 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
     categoria: "",
     activo: true,
   });
-  const [errores, setErrores] = useState({});
-  const config = MODULES[modulo];
+  const [erroresProducto, setErroresProducto] = useState({});
 
+  // Modal genérico para Ventas, Facturas, Clientes, Deudas
+  const [modalGenericoVisible, setModalGenericoVisible] = useState(false);
+  const [formularioGenerico, setFormularioGenerico] = useState({
+    nombre: "",
+    detalle: "",
+    valor: "",
+  });
+  const [erroresGenerico, setErroresGenerico] = useState({});
+
+  // Modal para Registrar Abono
+  const [modalAbonoVisible, setModalAbonoVisible] = useState(false);
+  const [deudaSeleccionada, setDeudaSeleccionada] = useState(null);
+  const [montoAbono, setMontoAbono] = useState("");
+  const [errorAbono, setErrorAbono] = useState("");
+
+  // --- Handlers de Productos ---
   const abrirFormularioProducto = () => {
-    setFormulario({ codigo: "", nombre: "", precio: "", stock: "", categoria: "", activo: true });
-    setErrores({});
-    setModalVisible(true);
+    setFormularioProducto({
+      codigo: "",
+      nombre: "",
+      precio: "",
+      stock: "",
+      categoria: "",
+      activo: true,
+    });
+    setErroresProducto({});
+    setModalProductoVisible(true);
   };
 
-  const actualizarCampo = (campo, valor) => {
-    setFormulario((actual) => ({ ...actual, [campo]: valor }));
-    if (errores[campo]) {
-      setErrores((actual) => ({ ...actual, [campo]: "" }));
+  const actualizarCampoProducto = (campo, valor) => {
+    setFormularioProducto((actual) => ({ ...actual, [campo]: valor }));
+    if (erroresProducto[campo]) {
+      setErroresProducto((actual) => ({ ...actual, [campo]: "" }));
     }
   };
 
   const validarProducto = () => {
     const nuevosErrores = {};
-    const codigo = formulario.codigo.trim().toUpperCase();
-    const precio = Number(formulario.precio.replace(",", "."));
-    const stock = Number(formulario.stock);
+    const codigo = formularioProducto.codigo.trim().toUpperCase();
+    const precio = Number(formularioProducto.precio.replace(",", "."));
+    const stock = Number(formularioProducto.stock);
 
     if (!codigo) nuevosErrores.codigo = "Escribe un código para identificarlo.";
-    else if (items.some((item) => item.code?.toUpperCase() === codigo)) nuevosErrores.codigo = "Ese código ya está registrado.";
-    if (formulario.nombre.trim().length < 3) nuevosErrores.nombre = "Escribe un nombre de al menos 3 caracteres.";
-    if (!Number.isFinite(precio) || precio <= 0) nuevosErrores.precio = "Ingresa un precio mayor que 0.";
-    if (!Number.isInteger(stock) || stock < 0) nuevosErrores.stock = "Usa un número entero igual o mayor que 0.";
-    if (!formulario.categoria.trim()) nuevosErrores.categoria = "Indica una categoría.";
+    else if (items.some((item) => item.code?.toUpperCase() === codigo)) {
+      nuevosErrores.codigo = "Ese código ya está registrado.";
+    }
+    if (formularioProducto.nombre.trim().length < 3) {
+      nuevosErrores.nombre = "Escribe un nombre de al menos 3 caracteres.";
+    }
+    if (!Number.isFinite(precio) || precio <= 0) {
+      nuevosErrores.precio = "Ingresa un precio mayor que 0.";
+    }
+    if (!Number.isInteger(stock) || stock < 0) {
+      nuevosErrores.stock = "Usa un número entero igual o mayor que 0.";
+    }
+    if (!formularioProducto.categoria.trim()) {
+      nuevosErrores.categoria = "Indica una categoría.";
+    }
 
-    setErrores(nuevosErrores);
+    setErroresProducto(nuevosErrores);
     return { nuevosErrores, codigo, precio, stock };
   };
 
@@ -122,33 +116,150 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
     const nuevoProducto = {
       id: `${Date.now()}`,
       code: codigo,
-      name: formulario.nombre.trim(),
-      detail: `${codigo} · ${stock} unidades · ${formulario.categoria.trim()} · ${formulario.activo ? "Activo" : "Inactivo"}`,
+      name: formularioProducto.nombre.trim(),
+      detail: `SKU ${codigo} · ${stock} unidades · ${formularioProducto.categoria.trim()} · ${
+        formularioProducto.activo ? "Activo" : "Inactivo"
+      }`,
       value: `$${precio.toFixed(2)}`,
       price: precio,
       stock,
-      category: formulario.categoria.trim(),
-      active: formulario.activo,
+      category: formularioProducto.categoria.trim(),
+      active: formularioProducto.activo,
     };
-    setItems((currentItems) => [nuevoProducto, ...currentItems]);
-    setModalVisible(false);
-    Alert.alert("Producto guardado", `${nuevoProducto.name} ya está disponible en tu catálogo.`);
+
+    agregarProducto(nuevoProducto);
+    setModalProductoVisible(false);
+    Alert.alert(
+      "Producto sincronizado",
+      `${nuevoProducto.name} guardado en el estado global y disponible en el catálogo.`
+    );
   };
 
-  const crearRegistro = () => {
-    if (modulo === "productos") {
-      abrirFormularioProducto();
-      return;
+  // --- Handlers de Módulos Genéricos (Ventas, Facturas, Clientes, Deudas) ---
+  const abrirFormularioGenerico = () => {
+    let placeholderNombre = "";
+    let placeholderDetalle = "";
+    let placeholderValor = "";
+
+    if (modulo === "ventas") {
+      placeholderNombre = `Venta V-0${items.length + 19}`;
+      placeholderDetalle = "Cliente mostrador · Hoy";
+      placeholderValor = "25.00";
+    } else if (modulo === "facturas") {
+      placeholderNombre = `Factura F-10${items.length + 49}`;
+      placeholderDetalle = "Cliente frecuente · Hoy";
+      placeholderValor = "35.00";
+    } else if (modulo === "clientes") {
+      placeholderNombre = "Nuevo Cliente";
+      placeholderDetalle = "cliente@correo.com · 1 compra";
+      placeholderValor = "0.00";
+    } else if (modulo === "deudas") {
+      placeholderNombre = "Cliente con saldo";
+      placeholderDetalle = "Vence en 15 días";
+      placeholderValor = "30.00";
     }
 
-    const nuevoRegistro = {
-      id: `${items.length + 1}`,
-      name: modulo === "productos" ? "Nuevo producto" : `Registro ${items.length + 1}`,
-      detail: "Pendiente de completar",
-      value: "$0.00",
+    setFormularioGenerico({
+      nombre: placeholderNombre,
+      detalle: placeholderDetalle,
+      valor: placeholderValor,
+    });
+    setErroresGenerico({});
+    setModalGenericoVisible(true);
+  };
+
+  const guardarRegistroGenerico = () => {
+    const nuevosErrores = {};
+    if (!formularioGenerico.nombre.trim()) {
+      nuevosErrores.nombre = "El nombre o título es requerido.";
+    }
+    const valNumerico = Number(formularioGenerico.valor.replace(",", "."));
+    if (isNaN(valNumerico) || valNumerico < 0) {
+      nuevosErrores.valor = "Ingresa un monto válido.";
+    }
+
+    setErroresGenerico(nuevosErrores);
+    if (Object.keys(nuevosErrores).length > 0) return;
+
+    const nuevoItem = {
+      id: `${Date.now()}`,
+      name: formularioGenerico.nombre.trim(),
+      detail: formularioGenerico.detalle.trim() || "Registro administrativo",
+      value: `$${valNumerico.toFixed(2)}`,
+      monto: valNumerico,
+      fecha: "Hoy",
     };
-    setItems((currentItems) => [nuevoRegistro, ...currentItems]);
-    Alert.alert("Registro creado", `Completa los datos del nuevo registro en ${config.title.toLowerCase()}.`);
+
+    crearRegistro(modulo, nuevoItem);
+    setModalGenericoVisible(false);
+    Alert.alert(
+      "Registro sincronizado",
+      `Nuevo elemento agregado a ${config.title.toLowerCase()} y sincronizado en toda la app.`
+    );
+  };
+
+  const manejarBotonAccion = () => {
+    if (modulo === "productos") {
+      abrirFormularioProducto();
+    } else {
+      abrirFormularioGenerico();
+    }
+  };
+
+  // --- Handlers de Abono para Deudas ---
+  const abrirModalAbono = (itemDeuda) => {
+    setDeudaSeleccionada(itemDeuda);
+    setMontoAbono("");
+    setErrorAbono("");
+    setModalAbonoVisible(true);
+  };
+
+  const ejecutarAbono = () => {
+    const abonoNum = Number(montoAbono.replace(",", "."));
+    if (!Number.isFinite(abonoNum) || abonoNum <= 0) {
+      setErrorAbono("Ingresa un monto de abono mayor a 0.");
+      return;
+    }
+    registrarAbono(deudaSeleccionada.id, abonoNum);
+    setModalAbonoVisible(false);
+    Alert.alert(
+      "Abono aplicado",
+      `Se abonó $${abonoNum.toFixed(2)} a ${deudaSeleccionada.name}. El saldo pendiente ha sido recalculado en el estado global.`
+    );
+  };
+
+  // --- Opciones de elemento ---
+  const gestionarElemento = (item) => {
+    const botones = [
+      { text: "Cerrar", style: "cancel" },
+      {
+        text: "Eliminar",
+        style: "destructive",
+        onPress: () => {
+          Alert.alert(
+            "Confirmar eliminación",
+            `¿Deseas eliminar "${item.name}"? Los cambios se sincronizarán inmediatamente.`,
+            [
+              { text: "Cancelar", style: "cancel" },
+              {
+                text: "Eliminar",
+                style: "destructive",
+                onPress: () => eliminarRegistro(modulo, item.id),
+              },
+            ]
+          );
+        },
+      },
+    ];
+
+    if (modulo === "deudas") {
+      botones.unshift({
+        text: "Registrar abono",
+        onPress: () => abrirModalAbono(item),
+      });
+    }
+
+    Alert.alert(item.name, `${item.detail}\nValor: ${item.value}`, botones);
   };
 
   return (
@@ -156,9 +267,15 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
       <ScrollView contentContainerStyle={styles.content}>
         <Titulo texto={config.title} subtitulo={config.subtitle} />
 
+        {/* Indicador de sincronización de estado */}
+        <View style={styles.syncIndicator}>
+          <View style={styles.syncDot} />
+          <Text style={styles.syncText}>Estado global sincronizado en tiempo real</Text>
+        </View>
+
         <TouchableOpacity
           style={styles.actionButton}
-          onPress={crearRegistro}
+          onPress={manejarBotonAccion}
           accessibilityRole="button"
           accessibilityLabel={`Crear ${config.title.toLowerCase()}`}
           activeOpacity={0.8}
@@ -181,14 +298,17 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
             <TouchableOpacity
               key={item.id}
               style={styles.card}
-              onPress={() => Alert.alert(item.name, `${item.detail}\nTotal: ${item.value}`)}
+              onPress={() => gestionarElemento(item)}
               activeOpacity={0.8}
             >
               <View style={styles.cardBody}>
                 <Text style={styles.itemName}>{item.name}</Text>
                 <Text style={styles.itemDetail}>{item.detail}</Text>
               </View>
-              <Text style={styles.itemValue}>{item.value}</Text>
+              <View style={styles.cardValueContainer}>
+                <Text style={styles.itemValue}>{item.value}</Text>
+                <Text style={styles.cardActionHint}>Opciones</Text>
+              </View>
             </TouchableOpacity>
           ))
         )}
@@ -198,11 +318,12 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
         </TouchableOpacity>
       </ScrollView>
 
+      {/* MODAL 1: NUEVO PRODUCTO */}
       <Modal
-        visible={modalVisible}
+        visible={modalProductoVisible}
         animationType="slide"
         transparent
-        onRequestClose={() => setModalVisible(false)}
+        onRequestClose={() => setModalProductoVisible(false)}
       >
         <KeyboardAvoidingView
           style={styles.modalOverlay}
@@ -214,11 +335,11 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
                 <Text style={styles.modalIcon}>+</Text>
                 <View>
                   <Text style={styles.modalTitle}>Nuevo producto</Text>
-                  <Text style={styles.modalSubtitle}>Completa la información del catálogo</Text>
+                  <Text style={styles.modalSubtitle}>Sincronizado en tiempo real con el catálogo</Text>
                 </View>
               </View>
               <TouchableOpacity
-                onPress={() => setModalVisible(false)}
+                onPress={() => setModalProductoVisible(false)}
                 accessibilityRole="button"
                 accessibilityLabel="Cerrar formulario"
                 style={styles.closeButton}
@@ -232,18 +353,18 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
                 icono="#"
                 etiqueta="Código"
                 placeholder="Ej. CAF-500"
-                value={formulario.codigo}
-                onChangeText={(value) => actualizarCampo("codigo", value)}
-                error={errores.codigo}
+                value={formularioProducto.codigo}
+                onChangeText={(value) => actualizarCampoProducto("codigo", value)}
+                error={erroresProducto.codigo}
                 autoCapitalize="characters"
               />
               <CampoProducto
                 icono="Aa"
                 etiqueta="Nombre"
                 placeholder="Ej. Café molido 500 g"
-                value={formulario.nombre}
-                onChangeText={(value) => actualizarCampo("nombre", value)}
-                error={errores.nombre}
+                value={formularioProducto.nombre}
+                onChangeText={(value) => actualizarCampoProducto("nombre", value)}
+                error={erroresProducto.nombre}
               />
               <View style={styles.fieldRow}>
                 <View style={styles.halfField}>
@@ -251,9 +372,9 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
                     icono="$"
                     etiqueta="Precio"
                     placeholder="0.00"
-                    value={formulario.precio}
-                    onChangeText={(value) => actualizarCampo("precio", value)}
-                    error={errores.precio}
+                    value={formularioProducto.precio}
+                    onChangeText={(value) => actualizarCampoProducto("precio", value)}
+                    error={erroresProducto.precio}
                     keyboardType="decimal-pad"
                   />
                 </View>
@@ -262,9 +383,9 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
                     icono="#"
                     etiqueta="Stock"
                     placeholder="0"
-                    value={formulario.stock}
-                    onChangeText={(value) => actualizarCampo("stock", value)}
-                    error={errores.stock}
+                    value={formularioProducto.stock}
+                    onChangeText={(value) => actualizarCampoProducto("stock", value)}
+                    error={erroresProducto.stock}
                     keyboardType="number-pad"
                   />
                 </View>
@@ -273,9 +394,9 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
                 icono="◇"
                 etiqueta="Categoría"
                 placeholder="Ej. Alimentos"
-                value={formulario.categoria}
-                onChangeText={(value) => actualizarCampo("categoria", value)}
-                error={errores.categoria}
+                value={formularioProducto.categoria}
+                onChangeText={(value) => actualizarCampoProducto("categoria", value)}
+                error={erroresProducto.categoria}
               />
 
               <View style={styles.activeRow}>
@@ -283,19 +404,19 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
                   <Text style={styles.activeIcon}>✓</Text>
                   <View>
                     <Text style={styles.activeTitle}>Producto activo</Text>
-                    <Text style={styles.activeDescription}>Visible para registrar nuevas ventas</Text>
+                    <Text style={styles.activeDescription}>Visible en el portal de clientes y ventas</Text>
                   </View>
                 </View>
                 <Switch
-                  value={formulario.activo}
-                  onValueChange={(value) => actualizarCampo("activo", value)}
+                  value={formularioProducto.activo}
+                  onValueChange={(value) => actualizarCampoProducto("activo", value)}
                   trackColor={{ false: "#d7ddd8", true: "#a8d5c3" }}
-                  thumbColor={formulario.activo ? "#1f6f5b" : "#f4f4f4"}
+                  thumbColor={formularioProducto.activo ? "#1f6f5b" : "#f4f4f4"}
                   accessibilityLabel="Producto activo"
                 />
               </View>
 
-              {Object.keys(errores).some((campo) => errores[campo]) && (
+              {Object.keys(erroresProducto).some((campo) => erroresProducto[campo]) && (
                 <Text style={styles.formErrorSummary}>Revisa los campos marcados para guardar el producto.</Text>
               )}
 
@@ -307,9 +428,136 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
                 activeOpacity={0.8}
               >
                 <Text style={styles.saveButtonIcon}>✓</Text>
-                <Text style={styles.saveButtonText}>Guardar producto</Text>
+                <Text style={styles.saveButtonText}>Guardar producto sincronizado</Text>
               </TouchableOpacity>
             </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* MODAL 2: FORMULARIO GENÉRICO (VENTAS, FACTURAS, CLIENTES, DEUDAS) */}
+      <Modal
+        visible={modalGenericoVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setModalGenericoVisible(false)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <View style={styles.modalTitleContainer}>
+                <Text style={styles.modalIcon}>+</Text>
+                <View>
+                  <Text style={styles.modalTitle}>{config.action}</Text>
+                  <Text style={styles.modalSubtitle}>Sincronización directa en {config.title.toLowerCase()}</Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                onPress={() => setModalGenericoVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar formulario"
+                style={styles.closeButton}
+              >
+                <Text style={styles.closeButtonText}>×</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.formContent}>
+              <CampoProducto
+                icono="Aa"
+                etiqueta="Nombre o Identificador"
+                placeholder="Ej. Carlos Mendoza o V-019"
+                value={formularioGenerico.nombre}
+                onChangeText={(value) =>
+                  setFormularioGenerico((prev) => ({ ...prev, nombre: value }))
+                }
+                error={erroresGenerico.nombre}
+              />
+
+              <CampoProducto
+                icono="≡"
+                etiqueta="Detalle o Descripción"
+                placeholder="Ej. Factura F-1048 · Vence pronto"
+                value={formularioGenerico.detalle}
+                onChangeText={(value) =>
+                  setFormularioGenerico((prev) => ({ ...prev, detalle: value }))
+                }
+                error={erroresGenerico.detalle}
+              />
+
+              <CampoProducto
+                icono="$"
+                etiqueta="Monto o Valor ($)"
+                placeholder="0.00"
+                value={formularioGenerico.valor}
+                onChangeText={(value) =>
+                  setFormularioGenerico((prev) => ({ ...prev, valor: value }))
+                }
+                error={erroresGenerico.valor}
+                keyboardType="decimal-pad"
+              />
+
+              <TouchableOpacity
+                style={styles.saveButton}
+                onPress={guardarRegistroGenerico}
+                accessibilityRole="button"
+                accessibilityLabel="Guardar registro"
+                activeOpacity={0.8}
+              >
+                <Text style={styles.saveButtonIcon}>✓</Text>
+                <Text style={styles.saveButtonText}>Guardar en estado sincronizado</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* MODAL 3: REGISTRAR ABONO (DEUDAS) */}
+      <Modal
+        visible={modalAbonoVisible}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setModalAbonoVisible(false)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
+          <View style={styles.abonoCard}>
+            <Text style={styles.modalTitle}>Registrar abono a deuda</Text>
+            <Text style={styles.modalSubtitle}>
+              Cliente: {deudaSeleccionada?.name} · Saldo actual: {deudaSeleccionada?.value}
+            </Text>
+
+            <View style={{ marginVertical: 14 }}>
+              <CampoProducto
+                icono="$"
+                etiqueta="Monto del abono"
+                placeholder="Ej. 10.00"
+                value={montoAbono}
+                onChangeText={(val) => {
+                  setMontoAbono(val);
+                  setErrorAbono("");
+                }}
+                error={errorAbono}
+                keyboardType="decimal-pad"
+              />
+            </View>
+
+            <TouchableOpacity style={styles.saveButton} onPress={ejecutarAbono}>
+              <Text style={styles.saveButtonIcon}>✓</Text>
+              <Text style={styles.saveButtonText}>Aplicar abono</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.cancelAbonoButton}
+              onPress={() => setModalAbonoVisible(false)}
+            >
+              <Text style={styles.cancelAbonoText}>Cancelar</Text>
+            </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -338,6 +586,30 @@ function CampoProducto({ icono, etiqueta, error, ...inputProps }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#f6f7f2" },
   content: { padding: 16, paddingBottom: 28 },
+  syncIndicator: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#e6f4ea",
+    borderWidth: 1,
+    borderColor: "#ceead6",
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginBottom: 14,
+    alignSelf: "flex-start",
+  },
+  syncDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#137333",
+    marginRight: 6,
+  },
+  syncText: {
+    color: "#137333",
+    fontSize: 11,
+    fontWeight: "700",
+  },
   actionButton: {
     backgroundColor: "#1f6f5b",
     borderRadius: 10,
@@ -375,7 +647,9 @@ const styles = StyleSheet.create({
   cardBody: { flex: 1, marginRight: 10 },
   itemName: { color: "#20352f", fontWeight: "700", fontSize: 15 },
   itemDetail: { color: "#748078", fontSize: 12, marginTop: 5 },
+  cardValueContainer: { alignItems: "flex-end" },
   itemValue: { color: "#c2643d", fontWeight: "800", fontSize: 15 },
+  cardActionHint: { color: "#1f6f5b", fontSize: 10, fontWeight: "700", marginTop: 4 },
   emptyState: {
     backgroundColor: "#fffdf8",
     borderWidth: 1,
@@ -399,6 +673,23 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     paddingTop: 20,
+  },
+  abonoCard: {
+    backgroundColor: "#fffdf8",
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    padding: 22,
+    paddingBottom: 34,
+  },
+  cancelAbonoButton: {
+    marginTop: 10,
+    alignItems: "center",
+    paddingVertical: 10,
+  },
+  cancelAbonoText: {
+    color: "#748078",
+    fontSize: 13,
+    fontWeight: "700",
   },
   modalHeader: {
     flexDirection: "row",

@@ -7,9 +7,16 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Titulo from "../components/Titulo";
+import { useGestion } from "../context/GestionContext";
 
 export default function InicioScreen({ usuario, setPantallaActual }) {
   const correoMostrar = usuario?.correo || "yo@live.uleam.edu.ec";
+  const { metricas, modulos } = useGestion();
+
+  const getModuloConteo = (id) => {
+    if (modulos[id]) return modulos[id].length;
+    return null;
+  };
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -19,24 +26,33 @@ export default function InicioScreen({ usuario, setPantallaActual }) {
       <View style={styles.bienvenidaCard}>
         <Text style={styles.saludo}>Hola, {usuario?.nombre || "administrador"}</Text>
         <Text style={styles.correo}>{correoMostrar}</Text>
-        <Text style={styles.carrera}>Resumen del negocio · 02 oct 2026</Text>
+        <Text style={styles.carrera}>Resumen sincronizado · 02 oct 2026</Text>
       </View>
 
-      {/* Métricas o Resumen */}
-      <Text style={styles.seccionTitulo}>Resumen de hoy</Text>
+      {/* Métricas o Resumen en tiempo real */}
+      <View style={styles.headerFilaMetricas}>
+        <Text style={styles.seccionTitulo}>Resumen sincronizado hoy</Text>
+        <View style={styles.liveIndicator}>
+          <View style={styles.liveDot} />
+          <Text style={styles.liveText}>En vivo</Text>
+        </View>
+      </View>
+
       <View style={styles.statsContainer}>
         <View style={styles.statCard}>
-          <Text style={styles.statNumero}>$1,248</Text>
+          <Text style={styles.statNumero}>{metricas.totalVentasMesFormateado}</Text>
           <Text style={styles.statLabel}>Ventas del mes</Text>
         </View>
 
         <View style={styles.statCard}>
-          <Text style={styles.statNumero}>18</Text>
+          <Text style={styles.statNumero}>{metricas.pedidosHoy}</Text>
           <Text style={styles.statLabel}>Pedidos hoy</Text>
         </View>
 
         <View style={styles.statCard}>
-          <Text style={[styles.statNumero, { color: "#c2643d" }]}>$89.50</Text>
+          <Text style={[styles.statNumero, { color: "#c2643d" }]}>
+            {metricas.totalPorCobrarFormateado}
+          </Text>
           <Text style={styles.statLabel}>Por cobrar</Text>
         </View>
       </View>
@@ -51,8 +67,13 @@ export default function InicioScreen({ usuario, setPantallaActual }) {
         >
           <Ionicons name="cube-outline" size={26} color="#1f6f5b" style={styles.accionIcono} />
           <View style={styles.accionTextoContainer}>
-            <Text style={styles.accionTitulo}>Productos</Text>
-            <Text style={styles.accionSubtitulo}>Administra catálogo y existencias</Text>
+            <View style={styles.tituloBadgeFila}>
+              <Text style={styles.accionTitulo}>Productos</Text>
+              <Text style={styles.conteoBadge}>{modulos.productos?.length || 0}</Text>
+            </View>
+            <Text style={styles.accionSubtitulo}>
+              {metricas.productosActivos} activos en catálogo sincronizado
+            </Text>
           </View>
         </TouchableOpacity>
 
@@ -63,7 +84,10 @@ export default function InicioScreen({ usuario, setPantallaActual }) {
         >
           <Ionicons name="cash-outline" size={26} color="#1f6f5b" style={styles.accionIcono} />
           <View style={styles.accionTextoContainer}>
-            <Text style={styles.accionTitulo}>Ventas</Text>
+            <View style={styles.tituloBadgeFila}>
+              <Text style={styles.accionTitulo}>Ventas</Text>
+              <Text style={styles.conteoBadge}>{modulos.ventas?.length || 0}</Text>
+            </View>
             <Text style={styles.accionSubtitulo}>Registra pedidos y consulta ingresos</Text>
           </View>
         </TouchableOpacity>
@@ -75,20 +99,53 @@ export default function InicioScreen({ usuario, setPantallaActual }) {
             ["deudas", "document-text-outline", "Deudas"],
             ["solicitudes", "card-outline", "Solicitudes de pago"],
             ["notificaciones", "notifications-outline", "Notificaciones"],
-          ].map(([id, iconName, label]) => (
-            <TouchableOpacity key={id} style={styles.gridItem} onPress={() => setPantallaActual(id)}>
-              <Ionicons name={iconName} size={22} color="#c2643d" style={styles.gridIcon} />
-              <Text style={styles.gridLabel}>{label}</Text>
-            </TouchableOpacity>
-          ))}
+          ].map(([id, iconName, label]) => {
+            const conteo = getModuloConteo(id);
+            return (
+              <TouchableOpacity
+                key={id}
+                style={styles.gridItem}
+                onPress={() => setPantallaActual(id)}
+              >
+                <View style={styles.gridHeaderItem}>
+                  <Ionicons name={iconName} size={22} color="#c2643d" style={styles.gridIcon} />
+                  {conteo !== null && (
+                    <Text style={styles.miniBadge}>{conteo}</Text>
+                  )}
+                </View>
+                <Text style={styles.gridLabel}>{label}</Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       </View>
 
-      {/* Aviso institucional */}
-      <View style={styles.avisoBox}>
-        <Text style={styles.avisoTitulo}>Atención de cobros</Text>
-        <Text style={styles.avisoTexto}>
-          Tienes 2 clientes con pagos pendientes. Revisa Deudas para enviarles un recordatorio.
+      {/* Aviso institucional sincronizado */}
+      <View
+        style={[
+          styles.avisoBox,
+          metricas.clientesConDeuda === 0 && styles.avisoBoxOk,
+        ]}
+      >
+        <Text
+          style={[
+            styles.avisoTitulo,
+            metricas.clientesConDeuda === 0 && styles.avisoTituloOk,
+          ]}
+        >
+          {metricas.clientesConDeuda > 0
+            ? "Atención de cobros"
+            : "Cobros al día"}
+        </Text>
+        <Text
+          style={[
+            styles.avisoTexto,
+            metricas.clientesConDeuda === 0 && styles.avisoTextoOk,
+          ]}
+        >
+          {metricas.clientesConDeuda > 0
+            ? `Tienes ${metricas.clientesConDeuda} clientes con pagos pendientes (${metricas.totalPorCobrarFormateado}). Revisa Deudas para enviarles un recordatorio o registrar abonos.`
+            : "¡Excelente! No tienes saldos pendientes por cobrar en este momento."}
         </Text>
       </View>
     </ScrollView>
@@ -131,11 +188,36 @@ const styles = StyleSheet.create({
     color: "#c7d2fe",
     fontStyle: "italic",
   },
+  headerFilaMetricas: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
   seccionTitulo: {
     fontSize: 16,
     fontWeight: "700",
     color: "#1e293b",
-    marginBottom: 12,
+  },
+  liveIndicator: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#e6f4ea",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#137333",
+    marginRight: 5,
+  },
+  liveText: {
+    color: "#137333",
+    fontSize: 10,
+    fontWeight: "700",
   },
   statsContainer: {
     flexDirection: "row",
@@ -158,7 +240,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   statNumero: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "bold",
     color: "#4338ca",
     marginBottom: 4,
@@ -169,6 +251,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   accionesContainer: {
+    marginTop: 12,
     marginBottom: 20,
   },
   grid: {
@@ -186,11 +269,24 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 10,
   },
-  gridIcon: {
-    color: "#c2643d",
-    fontSize: 22,
-    fontWeight: "700",
+  gridHeaderItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 8,
+  },
+  gridIcon: {
+    marginBottom: 0,
+  },
+  miniBadge: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#1f6f5b",
+    backgroundColor: "#dceee6",
+    borderRadius: 10,
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+    overflow: "hidden",
   },
   gridLabel: {
     color: "#20352f",
@@ -208,16 +304,31 @@ const styles = StyleSheet.create({
     borderColor: "#e2e8f0",
   },
   accionIcono: {
-    fontSize: 28,
     marginRight: 14,
   },
   accionTextoContainer: {
     flex: 1,
   },
+  tituloBadgeFila: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   accionTitulo: {
     fontSize: 15,
     fontWeight: "600",
     color: "#1e293b",
+  },
+  conteoBadge: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#1f6f5b",
+    backgroundColor: "#dceee6",
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginRight: 4,
+    overflow: "hidden",
   },
   accionSubtitulo: {
     fontSize: 12,
@@ -231,15 +342,25 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 14,
   },
+  avisoBoxOk: {
+    backgroundColor: "#ecfdf5",
+    borderColor: "#a7f3d0",
+  },
   avisoTitulo: {
     fontSize: 13,
     fontWeight: "700",
     color: "#92400e",
     marginBottom: 4,
   },
+  avisoTituloOk: {
+    color: "#065f46",
+  },
   avisoTexto: {
     fontSize: 12,
     color: "#b45309",
     lineHeight: 18,
+  },
+  avisoTextoOk: {
+    color: "#047857",
   },
 });

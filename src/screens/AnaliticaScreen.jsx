@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import Titulo from "../components/Titulo";
+import { useGestion } from "../context/GestionContext";
 
 const PERIODOS = {
   semana: {
@@ -55,9 +56,26 @@ const PRODUCTOS_TOP = [
 
 export default function AnaliticaScreen() {
   const [periodo, setPeriodo] = useState("mes");
+  const { modulos, metricas } = useGestion();
+
+  const productosTop = useMemo(() => {
+    const colores = ["#1f6f5b", "#c2643d", "#d69a38", "#6b8e7e", "#4338ca", "#0891b2"];
+    const baseVentas = [86, 64, 48, 35, 28, 20];
+    if (!modulos.productos || modulos.productos.length === 0) {
+      return PRODUCTOS_TOP;
+    }
+    return modulos.productos.slice(0, 5).map((prod, idx) => ({
+      nombre: prod.name,
+      ventas: baseVentas[idx] || Math.max(12, 50 - idx * 8),
+      color: colores[idx % colores.length],
+    }));
+  }, [modulos.productos]);
+
   const datos = PERIODOS[periodo];
+  const totalMostrar = periodo === "mes" ? metricas.totalVentasMesFormateado : datos.total;
+  const clientesMostrar = periodo === "mes" ? metricas.totalClientes : datos.clientes;
   const maxVenta = Math.max(...datos.ventas.map((item) => item.value));
-  const maxProducto = PRODUCTOS_TOP[0].ventas;
+  const maxProducto = productosTop[0]?.ventas || 86;
 
   return (
     <View style={styles.container}>
@@ -85,8 +103,8 @@ export default function AnaliticaScreen() {
         </View>
 
         <View style={styles.summaryGrid}>
-          <MetricCard icono="$" label="Ventas" value={datos.total} trend="↑ 12.8%" />
-          <MetricCard icono="♙" label="Clientes" value={datos.clientes} trend="↑ 8.4%" />
+          <MetricCard icono="$" label="Ventas" value={totalMostrar} trend="↑ 12.8%" />
+          <MetricCard icono="♙" label="Clientes" value={clientesMostrar} trend="↑ 8.4%" />
           <MetricCard icono="◈" label="Ticket promedio" value={datos.ticket} trend="↑ 4.2%" />
         </View>
 
@@ -119,7 +137,7 @@ export default function AnaliticaScreen() {
             </View>
             <Text style={styles.chartIcon}>★</Text>
           </View>
-          {PRODUCTOS_TOP.map((producto) => (
+          {productosTop.map((producto) => (
             <View key={producto.nombre} style={styles.productRow} accessibilityLabel={`${producto.nombre}, ${producto.ventas} unidades vendidas`}>
               <View style={styles.productTitleRow}>
                 <Text style={styles.productName}>{producto.nombre}</Text>
@@ -138,7 +156,7 @@ export default function AnaliticaScreen() {
             <Text style={styles.cardTitle}>Clientes activos</Text>
             <Text style={styles.cardSubtitle}>Personas que compraron en {datos.label.toLowerCase()}</Text>
           </View>
-          <Text style={styles.clientsValue}>{datos.clientes}</Text>
+          <Text style={styles.clientsValue}>{clientesMostrar}</Text>
         </View>
       </ScrollView>
     </View>

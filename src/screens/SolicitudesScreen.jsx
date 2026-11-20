@@ -9,30 +9,38 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import Titulo from "../components/Titulo";
 import SolicitudesLocales from "../components/SolicitudesLocales";
+import { useGestion } from "../context/GestionContext";
 
 export default function SolicitudesScreen({ setPantallaActual }) {
-  const solicitudes = [
+  const { solicitudesCliente, cambiarEstadoSolicitudAbono } = useGestion();
+
+  const solicitudesEstaticas = [
     {
-      id: "1",
-      empresa: "María González",
-      tipo: "Abono de deuda · Factura F-1048",
-      fecha: "02/10/2026",
-      estado: "Pendiente",
-    },
-    {
-      id: "2",
+      id: "SOL-002",
       empresa: "Carlos Mendoza",
       tipo: "Pago parcial · Factura F-1042",
       fecha: "01/10/2026",
       estado: "Aprobada",
     },
     {
-      id: "3",
+      id: "SOL-003",
       empresa: "Tienda La Esquina",
       tipo: "Solicitud de pago · Factura F-1046",
       fecha: "30/09/2026",
       estado: "En revisión",
     },
+  ];
+
+  const listaSincronizada = [
+    ...solicitudesCliente.map((s) => ({
+      id: s.id,
+      empresa: s.cliente || "Cliente Portal",
+      tipo: `${s.note || "Solicitud de abono"} · Total: ${s.amount}`,
+      fecha: s.date || "Hoy",
+      estado: s.status,
+      esClienteSync: true,
+    })),
+    ...solicitudesEstaticas,
   ];
 
   const getEstadoColor = (estado) => {
@@ -43,8 +51,43 @@ export default function SolicitudesScreen({ setPantallaActual }) {
         return { bg: "#fef9c3", text: "#a16207" };
       case "Pendiente":
         return { bg: "#fff1e8", text: "#c2643d" };
+      case "Cancelada":
+      case "Rechazada":
+        return { bg: "#fee2e2", text: "#b91c1c" };
       default:
         return { bg: "#f1f5f9", text: "#475569" };
+    }
+  };
+
+  const gestionarSolicitud = (item) => {
+    if (item.esClienteSync && item.estado === "En revisión") {
+      Alert.alert(
+        `Solicitud de abono: ${item.id}`,
+        `Cliente: ${item.empresa}\n${item.tipo}\n\n¿Deseas aprobar este abono enviado por el cliente?`,
+        [
+          { text: "Cerrar", style: "cancel" },
+          {
+            text: "Rechazar",
+            style: "destructive",
+            onPress: () => {
+              cambiarEstadoSolicitudAbono(item.id, "Rechazada");
+              Alert.alert("Actualizado", "La solicitud fue marcada como Rechazada.");
+            },
+          },
+          {
+            text: "Aprobar abono",
+            onPress: () => {
+              cambiarEstadoSolicitudAbono(item.id, "Aprobada");
+              Alert.alert(
+                "Abono Aprobado",
+                "El abono fue aprobado y sincronizado con el portal del cliente."
+              );
+            },
+          },
+        ]
+      );
+    } else {
+      Alert.alert(item.empresa, `${item.tipo}\nEstado actual: ${item.estado}`);
     }
   };
 
@@ -60,7 +103,7 @@ export default function SolicitudesScreen({ setPantallaActual }) {
       <ScrollView contentContainerStyle={styles.content}>
         <Titulo
           texto="Solicitudes de pago"
-          subtitulo="Revisa abonos y confirma pagos de clientes"
+          subtitulo="Revisa abonos y confirma pagos de clientes sincronizados"
         />
 
         <TouchableOpacity
@@ -88,14 +131,30 @@ export default function SolicitudesScreen({ setPantallaActual }) {
         {/* Gestor de solicitudes locales con persistencia SQLite */}
         <SolicitudesLocales />
 
-        <Text style={styles.listaTitulo}>Actividad reciente</Text>
+        <View style={styles.actividadHeader}>
+          <Text style={styles.listaTitulo}>Actividad reciente sincronizada</Text>
+          <View style={styles.syncBadge}>
+            <View style={styles.syncDot} />
+            <Text style={styles.syncBadgeText}>Sincronizado</Text>
+          </View>
+        </View>
 
-        {solicitudes.map((item) => {
+        {listaSincronizada.map((item) => {
           const badge = getEstadoColor(item.estado);
           return (
-            <View key={item.id} style={styles.card}>
+            <TouchableOpacity
+              key={item.id}
+              style={styles.card}
+              onPress={() => gestionarSolicitud(item)}
+              activeOpacity={0.8}
+            >
               <View style={styles.cardHeader}>
-                <Text style={styles.empresa}>{item.empresa}</Text>
+                <View style={styles.empresaRow}>
+                  <Text style={styles.empresa}>{item.empresa}</Text>
+                  {item.esClienteSync && (
+                    <Text style={styles.clientePortalTag}>Portal Cliente</Text>
+                  )}
+                </View>
                 <View style={[styles.badge, { backgroundColor: badge.bg }]}>
                   <Text style={[styles.badgeTexto, { color: badge.text }]}>
                     {item.estado}
@@ -104,8 +163,13 @@ export default function SolicitudesScreen({ setPantallaActual }) {
               </View>
 
               <Text style={styles.tipo}>{item.tipo}</Text>
-              <Text style={styles.fecha}>Actualizada: {item.fecha}</Text>
-            </View>
+              <View style={styles.cardFooter}>
+                <Text style={styles.fecha}>Actualizada: {item.fecha}</Text>
+                {item.esClienteSync && item.estado === "En revisión" && (
+                  <Text style={styles.accionPrompt}>Toca para aprobar/rechazar</Text>
+                )}
+              </View>
+            </TouchableOpacity>
           );
         })}
       </ScrollView>
@@ -150,11 +214,36 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     fontSize: 14,
   },
+  actividadHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
   listaTitulo: {
     fontSize: 16,
     fontWeight: "700",
     color: "#1e293b",
-    marginBottom: 12,
+  },
+  syncBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#e6f4ea",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  syncDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#137333",
+    marginRight: 4,
+  },
+  syncBadgeText: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#137333",
   },
   card: {
     backgroundColor: "#ffffff",
@@ -175,12 +264,28 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     marginBottom: 8,
   },
+  empresaRow: {
+    flex: 1,
+    marginRight: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+  },
   empresa: {
     fontSize: 15,
     fontWeight: "bold",
     color: "#1e293b",
-    flex: 1,
-    marginRight: 8,
+  },
+  clientePortalTag: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#4338ca",
+    backgroundColor: "#e0e7ff",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    overflow: "hidden",
   },
   badge: {
     paddingHorizontal: 8,
@@ -194,10 +299,21 @@ const styles = StyleSheet.create({
   tipo: {
     fontSize: 13,
     color: "#64748b",
-    marginBottom: 4,
+    marginBottom: 6,
+  },
+  cardFooter: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 2,
   },
   fecha: {
     fontSize: 12,
     color: "#94a3b8",
+  },
+  accionPrompt: {
+    fontSize: 11,
+    color: "#1f6f5b",
+    fontWeight: "700",
   },
 });
