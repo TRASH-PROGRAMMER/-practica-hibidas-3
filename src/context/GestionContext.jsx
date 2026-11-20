@@ -1,8 +1,14 @@
-import React, { createContext, useContext, useReducer, useMemo, useCallback } from "react";
+import React, {
+  createContext,
+  useContext,
+  useReducer,
+  useMemo,
+  useCallback,
+  useEffect,
+} from "react";
+import { gestionDatabase } from "../services/storage/GestionDatabase";
+import { syncService } from "../services/sync/SyncService";
 
-/**
- * Módulos y metadatos de configuración inicial de Gestión
- */
 export const CONFIG_MODULOS = {
   ventas: {
     title: "Ventas",
@@ -37,170 +43,16 @@ export const CONFIG_MODULOS = {
 };
 
 const ESTADO_INICIAL = {
-  ventas: [
-    {
-      id: "V-018",
-      name: "Venta V-018",
-      detail: "María González · 02 oct 2026",
-      value: "$42.75",
-      monto: 42.75,
-      cliente: "María González",
-      fecha: "02 oct 2026",
-    },
-    {
-      id: "V-017",
-      name: "Venta V-017",
-      detail: "Carlos Mendoza · 02 oct 2026",
-      value: "$18.50",
-      monto: 18.50,
-      cliente: "Carlos Mendoza",
-      fecha: "02 oct 2026",
-    },
-    {
-      id: "V-016",
-      name: "Venta V-016",
-      detail: "Cliente mostrador · 02 oct 2026",
-      value: "$27.90",
-      monto: 27.90,
-      cliente: "Cliente mostrador",
-      fecha: "02 oct 2026",
-    },
-  ],
-  productos: [
-    {
-      id: "1",
-      code: "CAF-500",
-      name: "Café molido 500 g",
-      detail: "SKU CAF-500 · 24 unidades · Alimentos · Activo",
-      value: "$8.50",
-      price: 8.5,
-      stock: 24,
-      category: "Alimentos",
-      active: true,
-    },
-    {
-      id: "2",
-      code: "PAN-001",
-      name: "Pan artesanal",
-      detail: "SKU PAN-001 · 12 unidades · Panadería · Activo",
-      value: "$2.25",
-      price: 2.25,
-      stock: 12,
-      category: "Panadería",
-      active: true,
-    },
-    {
-      id: "3",
-      code: "MER-250",
-      name: "Mermelada casera",
-      detail: "SKU MER-250 · 8 unidades · Conservas · Activo",
-      value: "$4.00",
-      price: 4.0,
-      stock: 8,
-      category: "Conservas",
-      active: true,
-    },
-    {
-      id: "4",
-      code: "GAL-100",
-      name: "Galletas de avena",
-      detail: "SKU GAL-100 · 15 unidades · Panadería · Activo",
-      value: "$3.75",
-      price: 3.75,
-      stock: 15,
-      category: "Panadería",
-      active: true,
-    },
-  ],
-  facturas: [
-    {
-      id: "F-1048",
-      name: "Factura F-1048",
-      detail: "María González · 02 oct 2026",
-      value: "$42.75",
-      monto: 42.75,
-      cliente: "María González",
-      fecha: "02 oct 2026",
-      estado: "Pendiente",
-    },
-    {
-      id: "F-1047",
-      name: "Factura F-1047",
-      detail: "Carlos Mendoza · 01 oct 2026",
-      value: "$18.50",
-      monto: 18.50,
-      cliente: "Carlos Mendoza",
-      fecha: "01 oct 2026",
-      estado: "Pagada",
-    },
-    {
-      id: "F-1046",
-      name: "Factura F-1046",
-      detail: "Tienda La Esquina · 30 sep 2026",
-      value: "$76.20",
-      monto: 76.20,
-      cliente: "Tienda La Esquina",
-      fecha: "30 sep 2026",
-      estado: "Pagada",
-    },
-  ],
-  clientes: [
-    {
-      id: "1",
-      name: "María González",
-      detail: "maria@email.com · 5 compras",
-      value: "$42.75",
-      email: "maria@email.com",
-      compras: 5,
-    },
-    {
-      id: "2",
-      name: "Carlos Mendoza",
-      detail: "carlos@email.com · 3 compras",
-      value: "$18.50",
-      email: "carlos@email.com",
-      compras: 3,
-    },
-    {
-      id: "3",
-      name: "Tienda La Esquina",
-      detail: "contacto@esquina.com · 12 compras",
-      value: "$76.20",
-      email: "contacto@esquina.com",
-      compras: 12,
-    },
-  ],
-  deudas: [
-    {
-      id: "1",
-      name: "María González",
-      detail: "Vence el 08 oct 2026",
-      value: "$24.00",
-      monto: 24.0,
-      vencimiento: "08 oct 2026",
-      cliente: "María González",
-    },
-    {
-      id: "2",
-      name: "Carlos Mendoza",
-      detail: "Vence el 12 oct 2026",
-      value: "$65.50",
-      monto: 65.5,
-      vencimiento: "12 oct 2026",
-      cliente: "Carlos Mendoza",
-    },
-  ],
-  solicitudesCliente: [
-    {
-      id: "AB-003",
-      date: "02 oct 2026",
-      amount: "$10.00",
-      monto: 10.0,
-      status: "En revisión",
-      note: "Abono a factura F-1048",
-      cliente: "María González",
-    },
-  ],
+  cargandoDb: true,
+  sincronizando: false,
+  pendientesSync: 0,
+  ultimaSincronizacion: null,
+  ventas: [],
+  productos: [],
+  facturas: [],
+  clientes: [],
+  deudas: [],
+  solicitudesCliente: [],
 };
 
 function parsearMonto(valor) {
@@ -213,21 +65,55 @@ function parsearMonto(valor) {
 
 function gestionReducer(state, action) {
   switch (action.type) {
+    case "CARGAR_DESDE_SQLITE": {
+      const {
+        productos,
+        ventas,
+        facturas,
+        clientes,
+        deudas,
+        solicitudesCliente,
+        pendientesSync,
+        ultimaSincronizacion,
+      } = action.payload;
+
+      return {
+        ...state,
+        cargandoDb: false,
+        productos: productos || [],
+        ventas: ventas || [],
+        facturas: facturas || [],
+        clientes: clientes || [],
+        deudas: deudas || [],
+        solicitudesCliente: solicitudesCliente || [],
+        pendientesSync: pendientesSync || 0,
+        ultimaSincronizacion: ultimaSincronizacion || state.ultimaSincronizacion,
+      };
+    }
+
+    case "SET_SINCRONIZANDO": {
+      return {
+        ...state,
+        sincronizando: action.payload,
+      };
+    }
+
+    case "SINCRONIZACION_EXITOSA": {
+      const { timestamp } = action.payload;
+      return {
+        ...state,
+        sincronizando: false,
+        pendientesSync: 0,
+        ultimaSincronizacion: timestamp,
+      };
+    }
+
     case "AGREGAR_PRODUCTO": {
       const nuevo = action.payload;
       return {
         ...state,
         productos: [nuevo, ...state.productos],
-      };
-    }
-
-    case "ACTUALIZAR_PRODUCTO": {
-      const { id, datos } = action.payload;
-      return {
-        ...state,
-        productos: state.productos.map((prod) =>
-          prod.id === id ? { ...prod, ...datos } : prod
-        ),
+        pendientesSync: state.pendientesSync + 1,
       };
     }
 
@@ -243,6 +129,7 @@ function gestionReducer(state, action) {
       return {
         ...state,
         ventas: [nuevaVenta, ...state.ventas],
+        pendientesSync: state.pendientesSync + 1,
       };
     }
 
@@ -251,6 +138,7 @@ function gestionReducer(state, action) {
       return {
         ...state,
         facturas: [nuevaFactura, ...state.facturas],
+        pendientesSync: state.pendientesSync + 1,
       };
     }
 
@@ -259,6 +147,7 @@ function gestionReducer(state, action) {
       return {
         ...state,
         clientes: [nuevoCliente, ...state.clientes],
+        pendientesSync: state.pendientesSync + 1,
       };
     }
 
@@ -267,26 +156,26 @@ function gestionReducer(state, action) {
       return {
         ...state,
         deudas: [nuevaDeuda, ...state.deudas],
+        pendientesSync: state.pendientesSync + 1,
       };
     }
 
     case "REGISTRAR_ABONO_DEUDA": {
-      const { deudaId, abono } = action.payload;
-      const montoAbono = parsearMonto(abono);
+      const { deudaId, nuevoSaldo, nuevoDetalle } = action.payload;
       return {
         ...state,
+        pendientesSync: state.pendientesSync + 1,
         deudas: state.deudas
           .map((d) => {
             if (d.id !== deudaId) return d;
-            const nuevoSaldo = Math.max(0, (d.monto || parsearMonto(d.value)) - montoAbono);
             return {
               ...d,
               monto: nuevoSaldo,
               value: `$${nuevoSaldo.toFixed(2)}`,
-              detail: nuevoSaldo === 0 ? "Deuda cancelada en su totalidad" : `${d.detail} (Abono: -$${montoAbono.toFixed(2)})`,
+              detail: nuevoDetalle,
             };
           })
-          .filter((d) => d.monto > 0), // Remueve o mantiene según necesidad
+          .filter((d) => d.monto > 0),
       };
     }
 
@@ -296,6 +185,7 @@ function gestionReducer(state, action) {
       return {
         ...state,
         [modulo]: [item, ...listaActual],
+        pendientesSync: state.pendientesSync + 1,
       };
     }
 
@@ -313,6 +203,7 @@ function gestionReducer(state, action) {
       return {
         ...state,
         solicitudesCliente: [nuevaSolicitud, ...state.solicitudesCliente],
+        pendientesSync: state.pendientesSync + 1,
       };
     }
 
@@ -320,14 +211,11 @@ function gestionReducer(state, action) {
       const { id, status } = action.payload;
       return {
         ...state,
+        pendientesSync: state.pendientesSync + 1,
         solicitudesCliente: state.solicitudesCliente.map((sol) =>
           sol.id === id ? { ...sol, status } : sol
         ),
       };
-    }
-
-    case "REINICIAR_ESTADO": {
-      return ESTADO_INICIAL;
     }
 
     default:
@@ -340,87 +228,243 @@ const GestionContext = createContext(null);
 export function GestionProvider({ children }) {
   const [state, dispatch] = useReducer(gestionReducer, ESTADO_INICIAL);
 
-  // --- Operaciones de sincronización ---
+  // ==========================================
+  // CARGA INICIAL DESDE SQLITE NATIVO
+  // ==========================================
+  const recargarDesdeSQLite = useCallback(async () => {
+    try {
+      const datosDb = await gestionDatabase.obtenerTodo();
+      dispatch({ type: "CARGAR_DESDE_SQLITE", payload: datosDb });
+      // Mantener respaldo en nube sincronizado
+      await syncService.respaldarEstadoEnNube(datosDb);
+    } catch (error) {
+      console.error("Error al cargar desde SQLite:", error);
+    }
+  }, []);
 
-  const agregarProducto = useCallback((producto) => {
+  useEffect(() => {
+    recargarDesdeSQLite();
+  }, [recargarDesdeSQLite]);
+
+  // ==========================================
+  // ACCIONES CRUD PERSISTENTES EN SQLITE
+  // ==========================================
+
+  const agregarProducto = useCallback(async (producto) => {
     dispatch({ type: "AGREGAR_PRODUCTO", payload: producto });
+    try {
+      await gestionDatabase.insertarProducto(producto);
+    } catch (err) {
+      console.error("Error al guardar producto en SQLite:", err);
+    }
   }, []);
 
-  const actualizarProducto = useCallback((id, datos) => {
-    dispatch({ type: "ACTUALIZAR_PRODUCTO", payload: { id, datos } });
-  }, []);
-
-  const eliminarProducto = useCallback((id) => {
+  const eliminarProducto = useCallback(async (id) => {
     dispatch({ type: "ELIMINAR_PRODUCTO", payload: id });
+    try {
+      await gestionDatabase.eliminarProducto(id);
+    } catch (err) {
+      console.error("Error al eliminar producto de SQLite:", err);
+    }
   }, []);
 
-  const agregarVenta = useCallback((venta) => {
+  const agregarVenta = useCallback(async (venta) => {
     dispatch({ type: "AGREGAR_VENTA", payload: venta });
+    try {
+      await gestionDatabase.insertarVenta(venta);
+    } catch (err) {
+      console.error("Error al guardar venta en SQLite:", err);
+    }
   }, []);
 
-  const agregarFactura = useCallback((factura) => {
+  const agregarFactura = useCallback(async (factura) => {
     dispatch({ type: "AGREGAR_FACTURA", payload: factura });
+    try {
+      await gestionDatabase.insertarFactura(factura);
+    } catch (err) {
+      console.error("Error al guardar factura en SQLite:", err);
+    }
   }, []);
 
-  const agregarCliente = useCallback((cliente) => {
+  const agregarCliente = useCallback(async (cliente) => {
     dispatch({ type: "AGREGAR_CLIENTE", payload: cliente });
+    try {
+      await gestionDatabase.insertarCliente(cliente);
+    } catch (err) {
+      console.error("Error al guardar cliente en SQLite:", err);
+    }
   }, []);
 
-  const agregarDeuda = useCallback((deuda) => {
+  const agregarDeuda = useCallback(async (deuda) => {
     dispatch({ type: "AGREGAR_DEUDA", payload: deuda });
+    try {
+      await gestionDatabase.insertarDeuda(deuda);
+    } catch (err) {
+      console.error("Error al guardar deuda en SQLite:", err);
+    }
   }, []);
 
-  const registrarAbono = useCallback((deudaId, abono) => {
-    dispatch({ type: "REGISTRAR_ABONO_DEUDA", payload: { deudaId, abono } });
-  }, []);
+  const registrarAbono = useCallback(async (deudaId, abono) => {
+    const deuda = state.deudas.find((d) => d.id === deudaId);
+    if (!deuda) return;
+    const montoAbono = parsearMonto(abono);
+    const montoActual = deuda.monto || parsearMonto(deuda.value);
+    const nuevoSaldo = Math.max(0, montoActual - montoAbono);
+    const nuevoDetalle =
+      nuevoSaldo === 0
+        ? "Deuda cancelada en su totalidad"
+        : `${deuda.detail} (Abono: -$${montoAbono.toFixed(2)})`;
 
-  const crearRegistro = useCallback((modulo, item) => {
-    dispatch({ type: "CREAR_REGISTRO_MODULO", payload: { modulo, item } });
-  }, []);
+    dispatch({
+      type: "REGISTRAR_ABONO_DEUDA",
+      payload: { deudaId, nuevoSaldo, nuevoDetalle },
+    });
 
-  const eliminarRegistro = useCallback((modulo, id) => {
+    try {
+      await gestionDatabase.registrarAbonoDeuda(deudaId, nuevoSaldo, nuevoDetalle);
+    } catch (err) {
+      console.error("Error al registrar abono en SQLite:", err);
+    }
+  }, [state.deudas]);
+
+  const crearRegistro = useCallback(
+    async (modulo, item) => {
+      dispatch({ type: "CREAR_REGISTRO_MODULO", payload: { modulo, item } });
+      try {
+        if (modulo === "ventas") await gestionDatabase.insertarVenta(item);
+        else if (modulo === "productos") await gestionDatabase.insertarProducto(item);
+        else if (modulo === "facturas") await gestionDatabase.insertarFactura(item);
+        else if (modulo === "clientes") await gestionDatabase.insertarCliente(item);
+        else if (modulo === "deudas") await gestionDatabase.insertarDeuda(item);
+      } catch (err) {
+        console.error(`Error al insertar ${modulo} en SQLite:`, err);
+      }
+    },
+    []
+  );
+
+  const eliminarRegistro = useCallback(async (modulo, id) => {
     dispatch({ type: "ELIMINAR_REGISTRO_MODULO", payload: { modulo, id } });
+    try {
+      if (modulo === "ventas") await gestionDatabase.eliminarVenta(id);
+      else if (modulo === "productos") await gestionDatabase.eliminarProducto(id);
+      else if (modulo === "facturas") await gestionDatabase.eliminarFactura(id);
+      else if (modulo === "clientes") await gestionDatabase.eliminarCliente(id);
+      else if (modulo === "deudas") await gestionDatabase.eliminarDeuda(id);
+    } catch (err) {
+      console.error(`Error al eliminar ${modulo} de SQLite:`, err);
+    }
   }, []);
 
-  const agregarSolicitudAbono = useCallback((solicitud) => {
+  const agregarSolicitudAbono = useCallback(async (solicitud) => {
     dispatch({ type: "AGREGAR_SOLICITUD_CLIENTE", payload: solicitud });
+    try {
+      await gestionDatabase.insertarSolicitudAbono(solicitud);
+    } catch (err) {
+      console.error("Error al guardar solicitud en SQLite:", err);
+    }
   }, []);
 
-  const cambiarEstadoSolicitudAbono = useCallback((id, status) => {
-    dispatch({ type: "ACTUALIZAR_ESTADO_SOLICITUD_CLIENTE", payload: { id, status } });
+  const cambiarEstadoSolicitudAbono = useCallback(async (id, status) => {
+    dispatch({
+      type: "ACTUALIZAR_ESTADO_SOLICITUD_CLIENTE",
+      payload: { id, status },
+    });
+    try {
+      await gestionDatabase.actualizarEstadoSolicitudAbono(id, status);
+    } catch (err) {
+      console.error("Error al actualizar solicitud en SQLite:", err);
+    }
   }, []);
 
-  const reiniciarEstado = useCallback(() => {
-    dispatch({ type: "REINICIAR_ESTADO" });
+  // ==========================================
+  // SINCRONIZACIÓN NUBE Y MULTI-DISPOSITIVO
+  // ==========================================
+
+  const sincronizarConNube = useCallback(async () => {
+    dispatch({ type: "SET_SINCRONIZANDO", payload: true });
+    try {
+      const pendientes = await gestionDatabase.obtenerCambiosLocalesPendientes();
+      const resultadoPush = await syncService.subirCambios(pendientes);
+
+      if (resultadoPush.exito) {
+        await gestionDatabase.marcarTodosComoSincronizados(resultadoPush.timestamp);
+        // Respaldar snapshot completo
+        const estadoDbActual = await gestionDatabase.obtenerTodo();
+        await syncService.respaldarEstadoEnNube(estadoDbActual);
+
+        dispatch({
+          type: "SINCRONIZACION_EXITOSA",
+          payload: { timestamp: resultadoPush.timestamp },
+        });
+
+        return {
+          exito: true,
+          mensaje: `Sincronización completada con la nube. ${pendientes.totalPendientes} registros persistidos y sincronizados.`,
+        };
+      } else {
+        dispatch({ type: "SET_SINCRONIZANDO", payload: false });
+        return { exito: false, mensaje: resultadoPush.error };
+      }
+    } catch (error) {
+      dispatch({ type: "SET_SINCRONIZANDO", payload: false });
+      return { exito: false, mensaje: error.message };
+    }
   }, []);
 
-  // --- Métricas computadas y sincronizadas en tiempo real ---
+  const recuperarRespaldoDeNube = useCallback(async () => {
+    dispatch({ type: "SET_SINCRONIZANDO", payload: true });
+    try {
+      const res = await syncService.recuperarRespaldoDeNube();
+      if (!res.exito) {
+        dispatch({ type: "SET_SINCRONIZANDO", payload: false });
+        return { exito: false, mensaje: res.error };
+      }
+
+      await gestionDatabase.restaurarRespaldoNube(res.datos);
+      await recargarDesdeSQLite();
+      return {
+        exito: true,
+        mensaje: "Base de datos SQLite restaurada exitosamente desde la nube.",
+      };
+    } catch (error) {
+      dispatch({ type: "SET_SINCRONIZANDO", payload: false });
+      return { exito: false, mensaje: error.message };
+    }
+  }, [recargarDesdeSQLite]);
+
+  const simularCambioRemoto = useCallback(
+    async (modulo) => {
+      const nuevoItem = syncService.generarCambioRemotoDeOtroDispositivo(modulo);
+      if (!nuevoItem) return null;
+
+      if (modulo === "ventas") await gestionDatabase.insertarVenta(nuevoItem);
+      else if (modulo === "productos") await gestionDatabase.insertarProducto(nuevoItem);
+      else if (modulo === "facturas") await gestionDatabase.insertarFactura(nuevoItem);
+
+      await recargarDesdeSQLite();
+      return nuevoItem;
+    },
+    [recargarDesdeSQLite]
+  );
+
+  // ==========================================
+  // MÉTRICAS CALCULADAS
+  // ==========================================
   const metricas = useMemo(() => {
-    // Total de ventas acumuladas
     const sumaVentasRecientes = state.ventas.reduce(
       (acc, v) => acc + (v.monto ?? parsearMonto(v.value)),
       0
     );
-    // Base inicial mensual de la tienda ($1,159.85 + ventas recientes)
     const totalVentasMes = 1159.85 + sumaVentasRecientes;
-
-    // Total de pedidos
-    const pedidosHoy = state.ventas.length + 15; // 15 pedidos previos del día
-
-    // Total por cobrar (deudas acumuladas)
+    const pedidosHoy = state.ventas.length + 15;
     const totalPorCobrar = state.deudas.reduce(
       (acc, d) => acc + (d.monto ?? parsearMonto(d.value)),
       0
     );
-
-    // Clientes con deudas pendientes
     const clientesConDeuda = state.deudas.length;
-
-    // Conteo de catálogo activo
     const productosActivos = state.productos.filter((p) => p.active !== false).length;
-
-    // Total de clientes registrados
-    const totalClientes = state.clientes.length + 25; // 25 clientes históricos
+    const totalClientes = state.clientes.length + 25;
 
     return {
       totalVentasMes,
@@ -436,6 +480,10 @@ export function GestionProvider({ children }) {
 
   const value = useMemo(
     () => ({
+      cargandoDb: state.cargandoDb,
+      sincronizando: state.sincronizando,
+      pendientesSync: state.pendientesSync,
+      ultimaSincronizacion: state.ultimaSincronizacion,
       modulos: {
         ventas: state.ventas,
         productos: state.productos,
@@ -446,9 +494,8 @@ export function GestionProvider({ children }) {
       solicitudesCliente: state.solicitudesCliente,
       configModulos: CONFIG_MODULOS,
       metricas,
-      // Acciones CRUD
+      // CRUD
       agregarProducto,
-      actualizarProducto,
       eliminarProducto,
       agregarVenta,
       agregarFactura,
@@ -459,9 +506,17 @@ export function GestionProvider({ children }) {
       eliminarRegistro,
       agregarSolicitudAbono,
       cambiarEstadoSolicitudAbono,
-      reiniciarEstado,
+      recargarDesdeSQLite,
+      // Nube & Multi-Dispositivo
+      sincronizarConNube,
+      recuperarRespaldoDeNube,
+      simularCambioRemoto,
     }),
     [
+      state.cargandoDb,
+      state.sincronizando,
+      state.pendientesSync,
+      state.ultimaSincronizacion,
       state.ventas,
       state.productos,
       state.facturas,
@@ -470,7 +525,6 @@ export function GestionProvider({ children }) {
       state.solicitudesCliente,
       metricas,
       agregarProducto,
-      actualizarProducto,
       eliminarProducto,
       agregarVenta,
       agregarFactura,
@@ -481,7 +535,10 @@ export function GestionProvider({ children }) {
       eliminarRegistro,
       agregarSolicitudAbono,
       cambiarEstadoSolicitudAbono,
-      reiniciarEstado,
+      recargarDesdeSQLite,
+      sincronizarConNube,
+      recuperarRespaldoDeNube,
+      simularCambioRemoto,
     ]
   );
 

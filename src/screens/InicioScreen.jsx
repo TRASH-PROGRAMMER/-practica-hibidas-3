@@ -1,4 +1,6 @@
 import {
+  ActivityIndicator,
+  Alert,
   StyleSheet,
   View,
   Text,
@@ -11,7 +13,13 @@ import { useGestion } from "../context/GestionContext";
 
 export default function InicioScreen({ usuario, setPantallaActual }) {
   const correoMostrar = usuario?.correo || "yo@live.uleam.edu.ec";
-  const { metricas, modulos } = useGestion();
+  const {
+    metricas,
+    modulos,
+    pendientesSync,
+    sincronizando,
+    sincronizarConNube,
+  } = useGestion();
 
   const getModuloConteo = (id) => {
     if (modulos[id]) return modulos[id].length;
@@ -28,6 +36,51 @@ export default function InicioScreen({ usuario, setPantallaActual }) {
         <Text style={styles.correo}>{correoMostrar}</Text>
         <Text style={styles.carrera}>Resumen sincronizado · 02 oct 2026</Text>
       </View>
+
+      {/* Barra de sincronización */}
+      <TouchableOpacity
+        style={[
+          styles.syncBar,
+          sincronizando && styles.syncBarActive,
+        ]}
+        onPress={async () => {
+          if (sincronizando) return;
+          const res = await sincronizarConNube();
+          Alert.alert(
+            res.exito ? "Sincronización exitosa" : "Error de sincronización",
+            res.mensaje
+          );
+        }}
+        activeOpacity={0.7}
+        disabled={sincronizando}
+      >
+        {sincronizando ? (
+          <ActivityIndicator size="small" color="#4338ca" />
+        ) : (
+          <Ionicons
+            name={pendientesSync > 0 ? "cloud-upload-outline" : "cloud-done-outline"}
+            size={16}
+            color={pendientesSync > 0 ? "#c2643d" : "#1f6f5b"}
+          />
+        )}
+        <Text
+          style={[
+            styles.syncBarText,
+            pendientesSync > 0 && styles.syncBarTextPending,
+          ]}
+        >
+          {sincronizando
+            ? "Sincronizando..."
+            : pendientesSync > 0
+            ? `${pendientesSync} cambios sin sincronizar`
+            : "Todo sincronizado con la nube"}
+        </Text>
+        {pendientesSync > 0 && !sincronizando && (
+          <View style={styles.syncBadge}>
+            <Text style={styles.syncBadgeText}>{pendientesSync}</Text>
+          </View>
+        )}
+      </TouchableOpacity>
 
       {/* Métricas o Resumen en tiempo real */}
       <View style={styles.headerFilaMetricas}>
@@ -362,5 +415,43 @@ const styles = StyleSheet.create({
   },
   avisoTextoOk: {
     color: "#047857",
+  },
+  syncBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#ecfdf5",
+    borderWidth: 1,
+    borderColor: "#a7f3d0",
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    marginBottom: 20,
+    gap: 8,
+  },
+  syncBarActive: {
+    backgroundColor: "#eef2ff",
+    borderColor: "#c7d2fe",
+  },
+  syncBarText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#065f46",
+  },
+  syncBarTextPending: {
+    color: "#92400e",
+  },
+  syncBadge: {
+    backgroundColor: "#c2643d",
+    borderRadius: 10,
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+    minWidth: 20,
+    alignItems: "center",
+  },
+  syncBadgeText: {
+    color: "#ffffff",
+    fontSize: 10,
+    fontWeight: "800",
   },
 });

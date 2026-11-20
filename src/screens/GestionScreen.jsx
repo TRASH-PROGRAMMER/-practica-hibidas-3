@@ -11,18 +11,27 @@ import {
   TouchableOpacity,
   View,
   Switch,
+  ActivityIndicator,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import Titulo from "../components/Titulo";
 import { useGestion } from "../context/GestionContext";
 
 export default function GestionScreen({ modulo, setPantallaActual }) {
   const {
+    cargandoDb,
+    sincronizando,
+    pendientesSync,
+    ultimaSincronizacion,
     modulos,
     configModulos,
     agregarProducto,
     crearRegistro,
     eliminarRegistro,
     registrarAbono,
+    sincronizarConNube,
+    recuperarRespaldoDeNube,
+    simularCambioRemoto,
   } = useGestion();
 
   const config = configModulos[modulo] || {
@@ -109,7 +118,7 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
     return { nuevosErrores, codigo, precio, stock };
   };
 
-  const guardarProducto = () => {
+  const guardarProducto = async () => {
     const { nuevosErrores, codigo, precio, stock } = validarProducto();
     if (Object.keys(nuevosErrores).length > 0) return;
 
@@ -127,11 +136,11 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
       active: formularioProducto.activo,
     };
 
-    agregarProducto(nuevoProducto);
+    await agregarProducto(nuevoProducto);
     setModalProductoVisible(false);
     Alert.alert(
-      "Producto sincronizado",
-      `${nuevoProducto.name} guardado en el estado global y disponible en el catálogo.`
+      "Guardado en SQLite",
+      `${nuevoProducto.name} persistido en disco y marcado para sincronización con la nube.`
     );
   };
 
@@ -168,7 +177,7 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
     setModalGenericoVisible(true);
   };
 
-  const guardarRegistroGenerico = () => {
+  const guardarRegistroGenerico = async () => {
     const nuevosErrores = {};
     if (!formularioGenerico.nombre.trim()) {
       nuevosErrores.nombre = "El nombre o título es requerido.";
@@ -190,11 +199,11 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
       fecha: "Hoy",
     };
 
-    crearRegistro(modulo, nuevoItem);
+    await crearRegistro(modulo, nuevoItem);
     setModalGenericoVisible(false);
     Alert.alert(
-      "Registro sincronizado",
-      `Nuevo elemento agregado a ${config.title.toLowerCase()} y sincronizado en toda la app.`
+      "Guardado en SQLite",
+      `Nuevo elemento guardado en la base de datos de ${config.title.toLowerCase()} y listo para sync remoto.`
     );
   };
 
@@ -214,17 +223,55 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
     setModalAbonoVisible(true);
   };
 
-  const ejecutarAbono = () => {
+  const ejecutarAbono = async () => {
     const abonoNum = Number(montoAbono.replace(",", "."));
     if (!Number.isFinite(abonoNum) || abonoNum <= 0) {
       setErrorAbono("Ingresa un monto de abono mayor a 0.");
       return;
     }
-    registrarAbono(deudaSeleccionada.id, abonoNum);
+    await registrarAbono(deudaSeleccionada.id, abonoNum);
     setModalAbonoVisible(false);
     Alert.alert(
-      "Abono aplicado",
-      `Se abonó $${abonoNum.toFixed(2)} a ${deudaSeleccionada.name}. El saldo pendiente ha sido recalculado en el estado global.`
+      "Abono guardado en SQLite",
+      `Se abonó $${abonoNum.toFixed(2)} a ${deudaSeleccionada.name}. Los datos se persistieron en disco y se actualizaron en toda la app.`
+    );
+  };
+
+  // --- Handlers de Sincronización Remota y Nube ---
+  const ejecutarSincronizacion = async () => {
+    const res = await sincronizarConNube();
+    Alert.alert(
+      res.exito ? "Sincronización Exitosa" : "Error de Sincronización",
+      res.mensaje
+    );
+  };
+
+  const probarCambioRemoto = async () => {
+    const nuevo = await simularCambioRemoto(modulo);
+    if (nuevo) {
+      Alert.alert(
+        "Sincronización Multi-Dispositivo",
+        `Se recibió una actualización remota desde otro dispositivo en el módulo de ${config.title.toLowerCase()}: "${nuevo.name}".\n\nGuardado automáticamente en SQLite y visible en pantalla.`
+      );
+    } else {
+      Alert.alert("Multi-Dispositivo", "Cambio remoto procesado y sincronizado.");
+    }
+  };
+
+  const restaurarRespaldo = () => {
+    Alert.alert(
+      "Recuperación tras reinstalación",
+      "¿Deseas descargar el respaldo completo de la nube y restaurar la base de datos local SQLite?",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Restaurar datos",
+          onPress: async () => {
+            const res = await recuperarRespaldoDeNube();
+            Alert.alert(res.exito ? "Recuperación completada" : "Aviso", res.mensaje);
+          },
+        },
+      ]
     );
   };
 
@@ -238,7 +285,7 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
         onPress: () => {
           Alert.alert(
             "Confirmar eliminación",
-            `¿Deseas eliminar "${item.name}"? Los cambios se sincronizarán inmediatamente.`,
+            `¿Deseas eliminar "${item.name}"? Se borrará de SQLite y se actualizará en la nube.`,
             [
               { text: "Cancelar", style: "cancel" },
               {
@@ -267,10 +314,79 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
       <ScrollView contentContainerStyle={styles.content}>
         <Titulo texto={config.title} subtitulo={config.subtitle} />
 
-        {/* Indicador de sincronización de estado */}
-        <View style={styles.syncIndicator}>
-          <View style={styles.syncDot} />
-          <Text style={styles.syncText}>Estado global sincronizado en tiempo real</Text>
+        {/* Panel de Persistencia SQLite y Sincronización Remota (API / Nube) */}
+        <View style={styles.syncCard}>
+          <View style={styles.syncHeaderRow}>
+            <View style={styles.syncStatusLeft}>
+              <View
+                style={[
+                  styles.syncDot,
+                  pendientesSync > 0 ? styles.syncDotWarning : styles.syncDotSuccess,
+                ]}
+              />
+              <Text style={styles.syncTitle}>
+                {pendientesSync > 0
+                  ? `${pendientesSync} cambio(s) pendientes de sync`
+                  : "SQLite y Nube Sincronizados"}
+              </Text>
+            </View>
+            <View style={styles.dbBadge}>
+              <Text style={styles.dbBadgeText}>gestion_negocio.db</Text>
+            </View>
+          </View>
+
+          <Text style={styles.syncSubtitle}>
+            Persistencia en disco ·{" "}
+            {ultimaSincronizacion
+              ? `Último sync API: ${new Date(ultimaSincronizacion).toLocaleTimeString()}`
+              : "Listo para sincronizar"}
+          </Text>
+
+          <View style={styles.syncActionsRow}>
+            <TouchableOpacity
+              style={[styles.syncButton, sincronizando && styles.syncButtonDisabled]}
+              onPress={ejecutarSincronizacion}
+              disabled={sincronizando}
+              activeOpacity={0.8}
+            >
+              {sincronizando ? (
+                <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 6 }} />
+              ) : (
+                <Ionicons
+                  name="cloud-upload-outline"
+                  size={15}
+                  color="#ffffff"
+                  style={{ marginRight: 6 }}
+                />
+              )}
+              <Text style={styles.syncButtonText}>
+                {sincronizando ? "Sincronizando..." : "Sincronizar con API"}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.syncSecondaryButton}
+              onPress={probarCambioRemoto}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name="phone-portrait-outline"
+                size={14}
+                color="#1f6f5b"
+                style={{ marginRight: 4 }}
+              />
+              <Text style={styles.syncSecondaryButtonText}>Multi-dispositivo</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.syncIconOnlyButton}
+              onPress={restaurarRespaldo}
+              accessibilityLabel="Restaurar respaldo nube"
+              activeOpacity={0.8}
+            >
+              <Ionicons name="refresh-outline" size={16} color="#748078" />
+            </TouchableOpacity>
+          </View>
         </View>
 
         <TouchableOpacity
@@ -288,7 +404,12 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
           <Text style={styles.count}>{items.length}</Text>
         </View>
 
-        {items.length === 0 ? (
+        {cargandoDb ? (
+          <View style={styles.loadingState}>
+            <ActivityIndicator size="small" color="#1f6f5b" />
+            <Text style={styles.loadingText}>Cargando registros desde SQLite...</Text>
+          </View>
+        ) : items.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyTitle}>Aún no tienes {config.emptyLabel}</Text>
             <Text style={styles.emptyText}>Crea el primer registro para comenzar.</Text>
@@ -335,7 +456,7 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
                 <Text style={styles.modalIcon}>+</Text>
                 <View>
                   <Text style={styles.modalTitle}>Nuevo producto</Text>
-                  <Text style={styles.modalSubtitle}>Sincronizado en tiempo real con el catálogo</Text>
+                  <Text style={styles.modalSubtitle}>Persistido en SQLite y sincronizado con catálogo</Text>
                 </View>
               </View>
               <TouchableOpacity
@@ -428,7 +549,7 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
                 activeOpacity={0.8}
               >
                 <Text style={styles.saveButtonIcon}>✓</Text>
-                <Text style={styles.saveButtonText}>Guardar producto sincronizado</Text>
+                <Text style={styles.saveButtonText}>Guardar producto en SQLite</Text>
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -452,7 +573,7 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
                 <Text style={styles.modalIcon}>+</Text>
                 <View>
                   <Text style={styles.modalTitle}>{config.action}</Text>
-                  <Text style={styles.modalSubtitle}>Sincronización directa en {config.title.toLowerCase()}</Text>
+                  <Text style={styles.modalSubtitle}>Persistente en SQLite ({config.title.toLowerCase()})</Text>
                 </View>
               </View>
               <TouchableOpacity
@@ -508,7 +629,7 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
                 activeOpacity={0.8}
               >
                 <Text style={styles.saveButtonIcon}>✓</Text>
-                <Text style={styles.saveButtonText}>Guardar en estado sincronizado</Text>
+                <Text style={styles.saveButtonText}>Guardar en SQLite y sincronizar</Text>
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -549,7 +670,7 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
 
             <TouchableOpacity style={styles.saveButton} onPress={ejecutarAbono}>
               <Text style={styles.saveButtonIcon}>✓</Text>
-              <Text style={styles.saveButtonText}>Aplicar abono</Text>
+              <Text style={styles.saveButtonText}>Aplicar abono en SQLite</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -586,36 +707,120 @@ function CampoProducto({ icono, etiqueta, error, ...inputProps }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#f6f7f2" },
   content: { padding: 16, paddingBottom: 28 },
-  syncIndicator: {
+  syncCard: {
+    backgroundColor: "#ffffff",
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  syncHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 4,
+  },
+  syncStatusLeft: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#e6f4ea",
-    borderWidth: 1,
-    borderColor: "#ceead6",
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginBottom: 14,
-    alignSelf: "flex-start",
+    flex: 1,
   },
   syncDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: "#137333",
-    marginRight: 6,
+    marginRight: 7,
   },
-  syncText: {
-    color: "#137333",
-    fontSize: 11,
+  syncDotSuccess: {
+    backgroundColor: "#16a34a",
+  },
+  syncDotWarning: {
+    backgroundColor: "#ea580c",
+  },
+  syncTitle: {
+    fontSize: 13,
     fontWeight: "700",
+    color: "#1e293b",
+  },
+  dbBadge: {
+    backgroundColor: "#f1f5f9",
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+  },
+  dbBadgeText: {
+    fontSize: 10,
+    color: "#475569",
+    fontWeight: "600",
+  },
+  syncSubtitle: {
+    fontSize: 11,
+    color: "#64748b",
+    marginBottom: 12,
+  },
+  syncActionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  syncButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#4338ca",
+    borderRadius: 8,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+  },
+  syncButtonDisabled: {
+    opacity: 0.7,
+  },
+  syncButtonText: {
+    color: "#ffffff",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  syncSecondaryButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#dceee6",
+    borderRadius: 8,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderColor: "#b6d8cc",
+  },
+  syncSecondaryButtonText: {
+    color: "#1f6f5b",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  syncIconOnlyButton: {
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#f8fafc",
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    borderRadius: 8,
+    width: 36,
+    height: 36,
   },
   actionButton: {
     backgroundColor: "#1f6f5b",
     borderRadius: 10,
     paddingVertical: 13,
     alignItems: "center",
-    marginBottom: 22,
+    marginBottom: 20,
   },
   actionButtonText: { color: "#fffdf5", fontWeight: "700", fontSize: 14 },
   sectionHeader: {
@@ -633,6 +838,17 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 4,
     fontWeight: "700",
+  },
+  loadingState: {
+    padding: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+  loadingText: {
+    color: "#64748b",
+    fontSize: 13,
   },
   card: {
     flexDirection: "row",
