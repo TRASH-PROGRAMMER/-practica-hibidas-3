@@ -108,6 +108,10 @@ function gestionReducer(state, action) {
       };
     }
 
+    case "REINICIAR_ESTADO": {
+      return ESTADO_INICIAL;
+    }
+
     case "AGREGAR_PRODUCTO": {
       const nuevo = action.payload;
       return {
@@ -448,6 +452,10 @@ export function GestionProvider({ children }) {
     [recargarDesdeSQLite]
   );
 
+  const reiniciarEstado = useCallback(() => {
+    dispatch({ type: "REINICIAR_ESTADO" });
+  }, []);
+
   // ==========================================
   // MÉTRICAS CALCULADAS
   // ==========================================
@@ -511,6 +519,8 @@ export function GestionProvider({ children }) {
       sincronizarConNube,
       recuperarRespaldoDeNube,
       simularCambioRemoto,
+      // Auth
+      reiniciarEstado,
     }),
     [
       state.cargandoDb,
@@ -539,6 +549,7 @@ export function GestionProvider({ children }) {
       sincronizarConNube,
       recuperarRespaldoDeNube,
       simularCambioRemoto,
+      reiniciarEstado,
     ]
   );
 

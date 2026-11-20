@@ -18,7 +18,7 @@ import PortalClienteScreen from "./src/screens/PortalClienteScreen";
 import AnaliticaScreen from "./src/screens/AnaliticaScreen";
 import NotificacionesPush from "./src/screens/NotificacionesPush";
 import MenuInferior from "./src/components/MenuInferior";
-import { GestionProvider } from "./src/context/GestionContext";
+import { GestionProvider, useGestion } from "./src/context/GestionContext";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -30,24 +30,18 @@ Notifications.setNotificationHandler({
   }),
 });
 
-export default function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [usuario, setUsuario] = useState(null);
-  const [pantallaActual, setPantallaActual] = useState("inicio");
+function AppContent({ isLoggedIn, usuario, pantallaActual, setPantallaActual, onLogin, onLogout }) {
+  const { reiniciarEstado } = useGestion();
 
   const handleLogin = (user) => {
-    setUsuario(user);
-    setIsLoggedIn(true);
-    setPantallaActual("inicio");
+    onLogin(user);
   };
 
   const handleLogout = () => {
-    setIsLoggedIn(false);
-    setUsuario(null);
-    setPantallaActual("inicio");
+    reiniciarEstado();
+    onLogout();
   };
 
-  // Renderizado condicional de la pantalla según la navegación actual
   const renderPantalla = () => {
     if (usuario?.rol === "Cliente") {
       if (pantallaActual === "perfil") {
@@ -99,23 +93,52 @@ export default function App() {
   };
 
   return (
-    <GestionProvider>
-      <SafeAreaView style={styles.safeArea}>
-        <StatusBar style="dark" />
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar style="dark" />
 
-        {!isLoggedIn ? (
-          <LoginScreen onLogin={handleLogin} />
-        ) : (
-          <View style={styles.container}>
-            <View style={styles.screenContainer}>{renderPantalla()}</View>
-            <MenuInferior
-              pantallaActual={pantallaActual}
-              setPantallaActual={setPantallaActual}
-              esCliente={usuario?.rol === "Cliente"}
-            />
-          </View>
-        )}
-      </SafeAreaView>
+      {!isLoggedIn ? (
+        <LoginScreen onLogin={handleLogin} />
+      ) : (
+        <View style={styles.container}>
+          <View style={styles.screenContainer}>{renderPantalla()}</View>
+          <MenuInferior
+            pantallaActual={pantallaActual}
+            setPantallaActual={setPantallaActual}
+            esCliente={usuario?.rol === "Cliente"}
+          />
+        </View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+export default function App() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [usuario, setUsuario] = useState(null);
+  const [pantallaActual, setPantallaActual] = useState("inicio");
+
+  const handleLogin = (user) => {
+    setUsuario(user);
+    setIsLoggedIn(true);
+    setPantallaActual("inicio");
+  };
+
+  const handleLogout = () => {
+    setIsLoggedIn(false);
+    setUsuario(null);
+    setPantallaActual("inicio");
+  };
+
+  return (
+    <GestionProvider>
+      <AppContent
+        isLoggedIn={isLoggedIn}
+        usuario={usuario}
+        pantallaActual={pantallaActual}
+        setPantallaActual={setPantallaActual}
+        onLogin={handleLogin}
+        onLogout={handleLogout}
+      />
     </GestionProvider>
   );
 }
