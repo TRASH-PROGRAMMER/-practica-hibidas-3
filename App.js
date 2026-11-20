@@ -19,6 +19,7 @@ import AnaliticaScreen from "./src/screens/AnaliticaScreen";
 import NotificacionesPush from "./src/screens/NotificacionesPush";
 import MenuInferior from "./src/components/MenuInferior";
 import { GestionProvider, useGestion } from "./src/context/GestionContext";
+import { ToastContainer, useToast } from "./src/hooks/useToast";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -112,6 +113,16 @@ function AppContent({ isLoggedIn, usuario, pantallaActual, setPantallaActual, on
   );
 }
 
+function ToastProvider({ children }) {
+  const { toasts, hideToast } = useToast();
+  return (
+    <View style={styles.toastContainer}>
+      {children}
+      <ToastContainer toasts={toasts} onHide={hideToast} />
+    </View>
+  );
+}
+
 export default function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [usuario, setUsuario] = useState(null);
@@ -131,14 +142,16 @@ export default function App() {
 
   return (
     <GestionProvider>
-      <AppContent
-        isLoggedIn={isLoggedIn}
-        usuario={usuario}
-        pantallaActual={pantallaActual}
-        setPantallaActual={setPantallaActual}
-        onLogin={handleLogin}
-        onLogout={handleLogout}
-      />
+      <ToastProvider>
+        <AppContent
+          isLoggedIn={isLoggedIn}
+          usuario={usuario}
+          pantallaActual={pantallaActual}
+          setPantallaActual={setPantallaActual}
+          onLogin={handleLogin}
+          onLogout={handleLogout}
+        />
+      </ToastProvider>
     </GestionProvider>
   );
 }
@@ -154,6 +167,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#f8fafc",
   },
   screenContainer: {
+    flex: 1,
+  },
+  toastContainer: {
     flex: 1,
   },
 });
