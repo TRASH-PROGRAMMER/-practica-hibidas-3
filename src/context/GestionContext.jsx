@@ -381,6 +381,79 @@ export function GestionProvider({ children }) {
     }
   }, []);
 
+  const aprobarSolicitudAbono = useCallback(async (id) => {
+    const solicitud = state.solicitudesCliente.find((s) => s.id === id);
+    if (!solicitud) return { exito: false, mensaje: "Solicitud no encontrada" };
+    if (solicitud.status === "Aprobada") return { exito: false, mensaje: "La solicitud ya fue aprobada" };
+
+    const clienteNombre = solicitud.cliente;
+    const montoAbono = solicitud.monto || parsearMonto(solicitud.amount);
+
+    // Buscar deuda del cliente (por nombre)
+    const deuda = state.deudas.find((d) => d.name === clienteNombre || d.cliente === clienteNombre);
+    if (!deuda) {
+      return { exito: false, mensaje: `No se encontró deuda para el cliente ${clienteNombre}` };
+    }
+
+    const montoActual = deuda.monto || parsearMonto(deuda.value);
+    const nuevoSaldo = Math.max(0, montoActual - montoAbono);
+    const nuevoDetalle =
+      nuevoSaldo === 0
+        ? "Deuda cancelada en su totalidad"
+        : `${deuda.detail} (Abono: -$${montoAbono.toFixed(2)})`;
+
+    // 1. Actualizar la deuda (aplicar abono)
+    dispatch({
+      type: "REGISTRAR_ABONO_DEUDA",
+      payload: { deudaId: deuda.id, nuevoSaldo, nuevoDetalle },
+    });
+    try {
+      await gestionDatabase.registrarAbonoDeuda(deuda.id, nuevoSaldo, nuevoDetalle);
+    } catch (err) {
+      console.error("Error al registrar abono en SQLite:", err);
+    }
+
+    // 2. Marcar solicitud como aprobada
+    dispatch({
+      type: "ACTUALIZAR_ESTADO_SOLICITUD_CLIENTE",
+      payload: { id, status: "Aprobada" },
+    });
+    try {
+      await gestionDatabase.actualizarEstadoSolicitudAbono(id, "Aprobada");
+    } catch (err) {
+      console.error("Error al actualizar solicitud en SQLite:", err);
+    }
+
+    // 3. Si la deuda se saldó totalmente, actualizar factura relacionada a "Pagada"
+    if (nuevoSaldo === 0 && solicitud.note) {
+      const facturaId = solicitud.note.match(/F-\d+/)?.[0];
+      if (facturaId) {
+        const factura = state.facturas.find((f) => f.id === facturaId);
+        if (factura && factura.estado !== "Pagada") {
+          const facturaActualizada = { ...factura, estado: "Pagada" };
+          // Usar crearRegistro para actualizar (o podríamos agregar un caso específico)
+          dispatch({ type: "ELIMINAR_REGISTRO_MODULO", payload: { modulo: "facturas", id: factura.id } });
+          dispatch({ type: "CREAR_REGISTRO_MODULO", payload: { modulo: "facturas", item: facturaActualizada } });
+          try {
+            await gestionDatabase.eliminarFactura(factura.id);
+            await gestionDatabase.insertarFactura(facturaActualizada);
+          } catch (err) {
+            console.error("Error al actualizar factura:", err);
+          }
+        }
+      }
+    }
+
+    return {
+      exito: true,
+      mensaje: nuevoSaldo === 0
+        ? `Abono de $${montoAbono.toFixed(2)} aplicado. Deuda de ${clienteNombre} cancelada totalmente.`
+        : `Abono de $${montoAbono.toFixed(2)} aplicado. Saldo restante: $${nuevoSaldo.toFixed(2)}.`,
+      deudaId: deuda.id,
+      nuevoSaldo,
+    };
+  }, [state.solicitudesCliente, state.deudas, state.facturas]);
+
   // ==========================================
   // SINCRONIZACIÓN NUBE Y MULTI-DISPOSITIVO
   // ==========================================
@@ -514,6 +587,7 @@ export function GestionProvider({ children }) {
       eliminarRegistro,
       agregarSolicitudAbono,
       cambiarEstadoSolicitudAbono,
+      aprobarSolicitudAbono,
       recargarDesdeSQLite,
       // Nube & Multi-Dispositivo
       sincronizarConNube,
@@ -545,6 +619,7 @@ export function GestionProvider({ children }) {
       eliminarRegistro,
       agregarSolicitudAbono,
       cambiarEstadoSolicitudAbono,
+      aprobarSolicitudAbono,
       recargarDesdeSQLite,
       sincronizarConNube,
       recuperarRespaldoDeNube,

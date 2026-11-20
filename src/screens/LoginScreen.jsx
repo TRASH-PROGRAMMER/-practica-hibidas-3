@@ -22,6 +22,14 @@ export default function LoginScreen({ onLogin }) {
   const correoCliente = "cliente@negocio.local";
   const passUsuario = "123456";
 
+  // Clientes reales que coinciden con las deudas en la BD
+  const clientesReales = {
+    "cliente@negocio.local": "María González",
+    "maria@email.com": "María González",
+    "carlos@email.com": "Carlos Mendoza",
+    "contacto@esquina.com": "Tienda La Esquina",
+  };
+
   // Lógica de negocio para el inicio de sesión
   const IniciarSesion = () => {
     if (correo.trim() === "" || password.trim() === "") {
@@ -31,14 +39,15 @@ export default function LoginScreen({ onLogin }) {
 
     const correoIngresado = correo.trim().toLowerCase();
     const esAdministrador = correoIngresado === correoUsuario;
-    const esCliente = correoIngresado === correoCliente;
+    const esCliente = correoIngresado === correoCliente || clientesReales[correoIngresado];
 
     if ((esAdministrador || esCliente) && password === passUsuario) {
       if (onLogin) {
         onLogin({
           correo: correoIngresado,
-          nombre: esAdministrador ? "Administrador" : "Cliente",
+          nombre: esAdministrador ? "Administrador" : (clientesReales[correoIngresado] || "Cliente"),
           rol: esAdministrador ? "Administrador" : "Cliente",
+          clienteId: esAdministrador ? null : (correoIngresado === correoCliente ? "maria@email.com" : correoIngresado),
         });
       }
     } else {

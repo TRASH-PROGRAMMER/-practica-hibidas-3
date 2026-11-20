@@ -32,7 +32,6 @@ export default function PortalClienteScreen({ usuario }) {
   const [seccion, setSeccion] = useState("catalogo");
   const {
     modulos,
-    metricas,
     solicitudesCliente,
     agregarSolicitudAbono,
     cambiarEstadoSolicitudAbono,
@@ -44,6 +43,33 @@ export default function PortalClienteScreen({ usuario }) {
 
   const productosActivos = modulos.productos.filter((p) => p.active !== false);
 
+  // Filtrar deudas y solicitudes por el cliente autenticado
+  const clienteNombre = usuario?.nombre || "";
+  const clienteId = usuario?.clienteId || usuario?.correo || "";
+
+  const misDeudas = modulos.deudas.filter((d) =>
+    d.cliente === clienteNombre || d.name === clienteNombre || d.cliente === clienteId
+  );
+
+  const misSolicitudes = solicitudesCliente.filter((s) =>
+    s.cliente === clienteNombre || s.cliente === clienteId
+  );
+
+  const misFacturas = modulos.facturas.filter((f) =>
+    f.cliente === clienteNombre || f.cliente === clienteId
+  );
+
+  const totalPorCobrar = misDeudas.reduce(
+    (acc, d) => acc + ((d.monto ?? parseFloat(String(d.value).replace(/[^0-9.-]+/g, ""))) || 0),
+    0
+  );
+
+  const metricasCliente = {
+    totalPorCobrar,
+    totalPorCobrarFormateado: `$${totalPorCobrar.toFixed(2)}`,
+    deudasPendientes: misDeudas.length,
+  };
+
   const abrirSolicitud = () => {
     setAbono({ amount: "", note: "" });
     setErrores({});
@@ -54,7 +80,7 @@ export default function PortalClienteScreen({ usuario }) {
     const amount = Number(abono.amount.replace(",", "."));
     const nuevosErrores = {};
     if (!Number.isFinite(amount) || amount <= 0) nuevosErrores.amount = "Escribe un monto mayor que 0.";
-    if (amount > metricas.totalPorCobrar && metricas.totalPorCobrar > 0) {
+    if (amount > metricasCliente.totalPorCobrar && metricasCliente.totalPorCobrar > 0) {
       nuevosErrores.amount = "El abono no puede superar tu saldo pendiente.";
     }
     if (abono.note.trim().length < 5) nuevosErrores.note = "Cuéntanos a qué factura corresponde el abono.";
@@ -63,13 +89,13 @@ export default function PortalClienteScreen({ usuario }) {
     if (Object.keys(nuevosErrores).length > 0) return;
 
     const nuevaSolicitud = {
-      id: `AB-${String(solicitudesCliente.length + 4).padStart(3, "0")}`,
+      id: `AB-${String(misSolicitudes.length + 4).padStart(3, "0")}`,
       date: "02 oct 2026",
       amount: `$${amount.toFixed(2)}`,
       monto: amount,
       status: "En revisión",
       note: abono.note.trim(),
-      cliente: usuario?.nombre || "Cliente",
+      cliente: clienteNombre,
     };
 
     agregarSolicitudAbono(nuevaSolicitud);
@@ -128,17 +154,17 @@ export default function PortalClienteScreen({ usuario }) {
           <Catalogo productos={productosActivos} onSolicitar={abrirSolicitud} />
         )}
         {seccion === "compras" && <ListaCompras compras={comprasIniciales} />}
-        {seccion === "facturas" && <ListaFacturas facturas={modulos.facturas} />}
+        {seccion === "facturas" && <ListaFacturas facturas={misFacturas} />}
         {seccion === "deuda" && (
           <ResumenDeuda
-            totalPorCobrarFormateado={metricas.totalPorCobrarFormateado}
-            deudas={modulos.deudas}
+            totalPorCobrarFormateado={metricasCliente.totalPorCobrarFormateado}
+            deudas={misDeudas}
             onSolicitar={abrirSolicitud}
           />
         )}
         {seccion === "solicitudes" && (
           <ListaSolicitudes
-            solicitudes={solicitudesCliente}
+            solicitudes={misSolicitudes}
             onSolicitar={abrirSolicitud}
             onCancelar={cancelarSolicitud}
           />

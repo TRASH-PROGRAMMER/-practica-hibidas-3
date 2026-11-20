@@ -12,7 +12,7 @@ import SolicitudesLocales from "../components/SolicitudesLocales";
 import { useGestion } from "../context/GestionContext";
 
 export default function SolicitudesScreen({ setPantallaActual }) {
-  const { solicitudesCliente, cambiarEstadoSolicitudAbono } = useGestion();
+  const { solicitudesCliente, cambiarEstadoSolicitudAbono, aprobarSolicitudAbono } = useGestion();
 
   const solicitudesEstaticas = [
     {
@@ -63,7 +63,7 @@ export default function SolicitudesScreen({ setPantallaActual }) {
     if (item.esClienteSync && item.estado === "En revisión") {
       Alert.alert(
         `Solicitud de abono: ${item.id}`,
-        `Cliente: ${item.empresa}\n${item.tipo}\n\n¿Deseas aprobar este abono enviado por el cliente?`,
+        `Cliente: ${item.empresa}\n${item.tipo}\n\n¿Deseas aprobar este abono enviado por el cliente? Se aplicará a la deuda correspondiente.`,
         [
           { text: "Cerrar", style: "cancel" },
           {
@@ -76,11 +76,11 @@ export default function SolicitudesScreen({ setPantallaActual }) {
           },
           {
             text: "Aprobar abono",
-            onPress: () => {
-              cambiarEstadoSolicitudAbono(item.id, "Aprobada");
+            onPress: async () => {
+              const resultado = await aprobarSolicitudAbono(item.id);
               Alert.alert(
-                "Abono Aprobado",
-                "El abono fue aprobado y sincronizado con el portal del cliente."
+                resultado.exito ? "Abono Aprobado y Aplicado" : "Error",
+                resultado.mensaje
               );
             },
           },
