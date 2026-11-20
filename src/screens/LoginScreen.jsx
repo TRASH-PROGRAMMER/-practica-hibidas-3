@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback } from "react";
 import {
   StyleSheet,
   View,
@@ -163,9 +163,9 @@ export default function LoginScreen({ onLogin }) {
 
           <View style={styles.infoBox}>
             <Text style={styles.infoTitulo}>Acceso de demostración</Text>
-            <Text style={styles.infoTexto}>Administrador: {correoUsuario}</Text>
-            <Text style={styles.infoTexto}>Cliente: {correoCliente}</Text>
-            <Text style={styles.infoTexto}>Clave: {passUsuario}</Text>
+            <Text style={styles.infoTexto}>Administrador: {CORREO_USUARIO}</Text>
+            <Text style={styles.infoTexto}>Cliente: {CORREO_CLIENTE}</Text>
+            <Text style={styles.infoTexto}>Clave: {PASS_USUARIO}</Text>
             <TouchableOpacity onPress={llenarCredencialesPrueba} style={styles.botonAutoFill}>
               <Text style={styles.textoAutoFill}>⚡ Autocompletar datos</Text>
             </TouchableOpacity>
