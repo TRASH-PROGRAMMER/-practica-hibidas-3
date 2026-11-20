@@ -533,29 +533,26 @@ export function GestionProvider({ children }) {
   // MÉTRICAS CALCULADAS
   // ==========================================
   const metricas = useMemo(() => {
-    const sumaVentasRecientes = state.ventas.reduce(
+    const sumaVentasMes = state.ventas.reduce(
       (acc, v) => acc + (v.monto ?? parsearMonto(v.value)),
       0
     );
-    const totalVentasMes = 1159.85 + sumaVentasRecientes;
-    const pedidosHoy = state.ventas.length + 15;
     const totalPorCobrar = state.deudas.reduce(
       (acc, d) => acc + (d.monto ?? parsearMonto(d.value)),
       0
     );
     const clientesConDeuda = state.deudas.length;
     const productosActivos = state.productos.filter((p) => p.active !== false).length;
-    const totalClientes = state.clientes.length + 25;
 
     return {
-      totalVentasMes,
-      totalVentasMesFormateado: `$${Math.round(totalVentasMes).toLocaleString()}`,
-      pedidosHoy,
+      totalVentasMes: sumaVentasMes,
+      totalVentasMesFormateado: `$${Math.round(sumaVentasMes).toLocaleString()}`,
+      pedidosHoy: state.ventas.length,
       totalPorCobrar,
       totalPorCobrarFormateado: `$${totalPorCobrar.toFixed(2)}`,
       clientesConDeuda,
       productosActivos,
-      totalClientes,
+      totalClientes: state.clientes.length,
     };
   }, [state.ventas, state.deudas, state.productos, state.clientes]);
 

@@ -89,7 +89,7 @@ export default function PortalClienteScreen({ usuario }) {
     if (Object.keys(nuevosErrores).length > 0) return;
 
     const nuevaSolicitud = {
-      id: `AB-${String(misSolicitudes.length + 4).padStart(3, "0")}`,
+      id: `AB-${Date.now()}`,
       date: "02 oct 2026",
       amount: `$${amount.toFixed(2)}`,
       monto: amount,
