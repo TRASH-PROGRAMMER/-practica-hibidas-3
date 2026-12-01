@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   Alert,
+  FlatList,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -242,133 +243,150 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Titulo texto={config.title} subtitulo={config.subtitle} />
-
-        {/* Panel de Persistencia SQLite y Sincronización Remota (API / Nube) */}
-        <View style={styles.syncCard}>
-          <View style={styles.syncHeaderRow}>
-            <View style={styles.syncStatusLeft}>
-              <View
-                style={[
-                  styles.syncDot,
-                  pendientesSync > 0 ? styles.syncDotWarning : styles.syncDotSuccess,
-                ]}
-              />
-              <Text style={styles.syncTitle}>
-                {pendientesSync > 0
-                  ? `${pendientesSync} cambio(s) pendientes de sync`
-                  : "SQLite y Nube Sincronizados"}
-              </Text>
+      <FlatList
+        data={cargandoDb ? [] : items}
+        keyExtractor={(item) => String(item.id)}
+        renderItem={({ item }) => (
+          <TouchableOpacity
+            style={styles.card}
+            onPress={() => gestionarElemento(item)}
+            activeOpacity={0.8}
+          >
+            <View style={styles.cardBody}>
+              <Text style={styles.itemName}>{item.name}</Text>
+              <Text style={styles.itemDetail}>{item.detail}</Text>
             </View>
-            <View style={styles.dbBadge}>
-              <Text style={styles.dbBadgeText}>gestion_negocio.db</Text>
+            <View style={styles.cardValueContainer}>
+              <Text style={styles.itemValue}>{item.value}</Text>
+              <Text style={styles.cardActionHint}>Opciones</Text>
             </View>
-          </View>
-
-          <Text style={styles.syncSubtitle}>
-            Persistencia en disco ·{" "}
-            {ultimaSincronizacion
-              ? `Último sync API: ${new Date(ultimaSincronizacion).toLocaleTimeString()}`
-              : "Listo para sincronizar"}
-          </Text>
-
-          <View style={styles.syncActionsRow}>
-            <TouchableOpacity
-              style={[styles.syncButton, sincronizando && styles.syncButtonDisabled]}
-              onPress={ejecutarSincronizacion}
-              disabled={sincronizando}
-              activeOpacity={0.8}
-            >
-              {sincronizando ? (
-                <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 6 }} />
-              ) : (
-                <Ionicons
-                  name="cloud-upload-outline"
-                  size={15}
-                  color="#ffffff"
-                  style={{ marginRight: 6 }}
-                />
-              )}
-              <Text style={styles.syncButtonText}>
-                {sincronizando ? "Sincronizando..." : "Sincronizar con API"}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.syncSecondaryButton}
-              onPress={probarCambioRemoto}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name="phone-portrait-outline"
-                size={14}
-                color="#1f6f5b"
-                style={{ marginRight: 4 }}
-              />
-              <Text style={styles.syncSecondaryButtonText}>Multi-dispositivo</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.syncIconOnlyButton}
-              onPress={restaurarRespaldo}
-              accessibilityLabel="Restaurar respaldo nube"
-              activeOpacity={0.8}
-            >
-              <Ionicons name="refresh-outline" size={16} color="#748078" />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <TouchableOpacity
-          style={styles.actionButton}
-          onPress={manejarBotonAccion}
-          accessibilityRole="button"
-          accessibilityLabel={`Crear ${config.title.toLowerCase()}`}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.actionButtonText}>+ {config.action}</Text>
-        </TouchableOpacity>
-
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Resumen de {config.title.toLowerCase()}</Text>
-          <Text style={styles.count}>{items.length}</Text>
-        </View>
-
-        {cargandoDb ? (
-          <View style={styles.loadingState}>
-            <ActivityIndicator size="small" color="#1f6f5b" />
-            <Text style={styles.loadingText}>Cargando registros desde SQLite...</Text>
-          </View>
-        ) : items.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyTitle}>Aún no tienes {config.emptyLabel}</Text>
-            <Text style={styles.emptyText}>Crea el primer registro para comenzar.</Text>
-          </View>
-        ) : (
-          items.map((item) => (
-            <TouchableOpacity
-              key={item.id}
-              style={styles.card}
-              onPress={() => gestionarElemento(item)}
-              activeOpacity={0.8}
-            >
-              <View style={styles.cardBody}>
-                <Text style={styles.itemName}>{item.name}</Text>
-                <Text style={styles.itemDetail}>{item.detail}</Text>
-              </View>
-              <View style={styles.cardValueContainer}>
-                <Text style={styles.itemValue}>{item.value}</Text>
-                <Text style={styles.cardActionHint}>Opciones</Text>
-              </View>
-            </TouchableOpacity>
-          ))
+          </TouchableOpacity>
         )}
+        ListHeaderComponent={
+          <>
+            <Titulo texto={config.title} subtitulo={config.subtitle} />
 
-        <TouchableOpacity style={styles.backButton} onPress={() => setPantallaActual("inicio")}>
-          <Text style={styles.backButtonText}>Volver al panel</Text>
-        </TouchableOpacity>
-      </ScrollView>
+            <View style={styles.syncCard}>
+              <View style={styles.syncHeaderRow}>
+                <View style={styles.syncStatusLeft}>
+                  <View
+                    style={[
+                      styles.syncDot,
+                      pendientesSync > 0 ? styles.syncDotWarning : styles.syncDotSuccess,
+                    ]}
+                  />
+                  <Text style={styles.syncTitle}>
+                    {pendientesSync > 0
+                      ? `${pendientesSync} cambio(s) pendientes de sync`
+                      : "SQLite y Nube Sincronizados"}
+                  </Text>
+                </View>
+                <View style={styles.dbBadge}>
+                  <Text style={styles.dbBadgeText}>gestion_negocio.db</Text>
+                </View>
+              </View>
+
+              <Text style={styles.syncSubtitle}>
+                Persistencia en disco ·{" "}
+                {ultimaSincronizacion
+                  ? `Último sync API: ${new Date(ultimaSincronizacion).toLocaleTimeString()}`
+                  : "Listo para sincronizar"}
+              </Text>
+
+              <View style={styles.syncActionsRow}>
+                <TouchableOpacity
+                  style={[styles.syncButton, sincronizando && styles.syncButtonDisabled]}
+                  onPress={ejecutarSincronizacion}
+                  disabled={sincronizando}
+                  activeOpacity={0.8}
+                >
+                  {sincronizando ? (
+                    <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 6 }} />
+                  ) : (
+                    <Ionicons
+                      name="cloud-upload-outline"
+                      size={15}
+                      color="#ffffff"
+                      style={{ marginRight: 6 }}
+                    />
+                  )}
+                  <Text style={styles.syncButtonText}>
+                    {sincronizando ? "Sincronizando..." : "Sincronizar con API"}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.syncSecondaryButton}
+                  onPress={probarCambioRemoto}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name="phone-portrait-outline"
+                    size={14}
+                    color="#1f6f5b"
+                    style={{ marginRight: 4 }}
+                  />
+                  <Text style={styles.syncSecondaryButtonText}>Multi-dispositivo</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.syncIconOnlyButton}
+                  onPress={restaurarRespaldo}
+                  accessibilityLabel="Restaurar respaldo nube"
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="refresh-outline" size={16} color="#748078" />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              style={styles.actionButton}
+              onPress={manejarBotonAccion}
+              accessibilityRole="button"
+              accessibilityLabel={`Crear ${config.title.toLowerCase()}`}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.actionButtonText}>+ {config.action}</Text>
+            </TouchableOpacity>
+
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>
+                Resumen de {config.title.toLowerCase()}
+              </Text>
+              <Text style={styles.count}>{items.length}</Text>
+            </View>
+
+            {cargandoDb ? (
+              <View style={styles.loadingState}>
+                <ActivityIndicator size="small" color="#1f6f5b" />
+                <Text style={styles.loadingText}>Cargando registros desde SQLite...</Text>
+              </View>
+            ) : null}
+          </>
+        }
+        ListEmptyComponent={
+          cargandoDb ? null : (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyTitle}>Aún no tienes {config.emptyLabel}</Text>
+              <Text style={styles.emptyText}>Crea el primer registro para comenzar.</Text>
+            </View>
+          )
+        }
+        ListFooterComponent={
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => setPantallaActual("inicio")}
+          >
+            <Text style={styles.backButtonText}>Volver al panel</Text>
+          </TouchableOpacity>
+        }
+        contentContainerStyle={styles.content}
+        initialNumToRender={10}
+        maxToRenderPerBatch={10}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === "android"}
+      />
 
       {/* MODAL 1: NUEVO PRODUCTO */}
       <ProductoFormModal

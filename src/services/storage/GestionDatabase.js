@@ -152,6 +152,10 @@ class GestionDatabase {
     const conteo = await db.getAllAsync("SELECT COUNT(*) as total FROM productos");
     if (conteo[0]?.total > 0) return; // Ya contiene datos
 
+    await db.withTransactionAsync(() => this.insertarDatosIniciales(db));
+  }
+
+  async insertarDatosIniciales(db) {
     const now = new Date().toISOString();
 
     // Sembrar productos iniciales
@@ -246,7 +250,11 @@ class GestionDatabase {
 
     const [productos, ventas, facturas, clientes, deudas, solicitudesCliente, metadata] =
       await Promise.all([
-        db.getAllAsync("SELECT * FROM productos ORDER BY rowid DESC"),
+        db.getAllAsync(
+          `SELECT id, code, name, detail, value, price, stock, category, active,
+                  sincronizado, updated_at
+           FROM productos ORDER BY rowid DESC`
+        ),
         db.getAllAsync("SELECT * FROM ventas ORDER BY rowid DESC"),
         db.getAllAsync("SELECT * FROM facturas ORDER BY rowid DESC"),
         db.getAllAsync("SELECT * FROM clientes ORDER BY rowid DESC"),
@@ -264,13 +272,23 @@ class GestionDatabase {
     }));
 
     // Contar registros pendientes de sincronización (sincronizado === 0)
-    const pendientesSync =
-      productos.filter((i) => i.sincronizado === 0).length +
-      ventas.filter((i) => i.sincronizado === 0).length +
-      facturas.filter((i) => i.sincronizado === 0).length +
-      clientes.filter((i) => i.sincronizado === 0).length +
-      deudas.filter((i) => i.sincronizado === 0).length +
-      solicitudesCliente.filter((i) => i.sincronizado === 0).length;
+    const pendientesSync = [
+      productos,
+      ventas,
+      facturas,
+      clientes,
+      deudas,
+      solicitudesCliente,
+    ].reduce(
+      (total, registros) =>
+        total +
+        registros.reduce(
+          (pendientes, registro) =>
+            pendientes + (registro.sincronizado === 0 ? 1 : 0),
+          0
+        ),
+      0
+    );
 
     const metaObj = {};
     metadata.forEach((m) => {
