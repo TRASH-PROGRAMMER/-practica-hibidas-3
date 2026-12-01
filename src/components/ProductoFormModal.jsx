@@ -45,6 +45,7 @@ async function sincronizarTasas(signal, onUpdate) {
       rates: localData.rates,
       fechaFormateada: localData.fechaFormateada,
       origen: "guardada",
+      error: "",
       actualizando: true,
     });
   }
@@ -56,6 +57,7 @@ async function sincronizarTasas(signal, onUpdate) {
     rates: res.rates,
     fechaFormateada: res.fechaFormateada,
     origen: res.estado,
+    error: res.error || "",
     actualizando: false,
   });
 }
@@ -77,6 +79,7 @@ export default function ProductoFormModal({
     rates: TASAS_RESPALDO_LOCAL.rates,
     fechaFormateada: "",
     origen: "guardada", // "en_linea" | "guardada"
+    error: "",
     actualizando: false,
   });
 
@@ -508,7 +511,11 @@ export default function ProductoFormModal({
                             : styles.statusTextSaved,
                         ]}
                       >
-                        {esEnLinea ? "En línea" : "Guardada"}
+                        {esEnLinea
+                          ? "En línea"
+                          : estadoTasa.origen === "respaldo"
+                          ? "Respaldo local"
+                          : "Guardada"}
                       </Text>
                     </View>
 
@@ -517,7 +524,7 @@ export default function ProductoFormModal({
                       disabled={estadoTasa.actualizando}
                       style={styles.refreshRateButton}
                       accessibilityRole="button"
-                      accessibilityLabel="Actualizar tasa de cambio"
+                      accessibilityLabel="Comprobar tasa de cambio; solo consulta si venció"
                     >
                       <Ionicons
                         name="refresh-outline"
@@ -561,6 +568,11 @@ export default function ProductoFormModal({
                       {estadoTasa.fechaFormateada || "Cargando..."}
                     </Text>
                   </View>
+                  {estadoTasa.error ? (
+                    <Text style={styles.conversionError}>
+                      No se pudo actualizar; se usan tasas locales. {estadoTasa.error}
+                    </Text>
+                  ) : null}
                 </View>
               </View>
 
@@ -881,6 +893,11 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: "#64748b",
     marginTop: 1,
+  },
+  conversionError: {
+    fontSize: 10,
+    color: "#9a3412",
+    marginTop: 2,
   },
   pickerContainer: {
     minHeight: 220,
