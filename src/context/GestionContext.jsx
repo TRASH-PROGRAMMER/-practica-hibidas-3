@@ -114,6 +114,14 @@ function gestionReducer(state, action) {
 
     case "AGREGAR_PRODUCTO": {
       const nuevo = action.payload;
+      const yaExiste = state.productos.some(
+        (producto) =>
+          producto.id === nuevo.id ||
+          (nuevo.idempotencyKey &&
+            producto.idempotencyKey === nuevo.idempotencyKey)
+      );
+      if (yaExiste) return state;
+
       return {
         ...state,
         productos: [nuevo, ...state.productos],
@@ -255,12 +263,9 @@ export function GestionProvider({ children }) {
   // ==========================================
 
   const agregarProducto = useCallback(async (producto) => {
+    await gestionDatabase.insertarProducto(producto);
     dispatch({ type: "AGREGAR_PRODUCTO", payload: producto });
-    try {
-      await gestionDatabase.insertarProducto(producto);
-    } catch (err) {
-      console.error("Error al guardar producto en SQLite:", err);
-    }
+    return producto;
   }, []);
 
   const eliminarProducto = useCallback(async (id) => {

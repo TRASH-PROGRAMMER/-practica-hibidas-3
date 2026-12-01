@@ -41,6 +41,7 @@ class GestionDatabase {
         stock INTEGER,
         category TEXT,
         active INTEGER DEFAULT 1,
+        idempotency_key TEXT,
         sincronizado INTEGER DEFAULT 1,
         updated_at TEXT
       );
@@ -120,6 +121,8 @@ class GestionDatabase {
       );
     `);
 
+        await this.asegurarClaveIdempotenciaProductos(db);
+
         // 2. Sembrar datos iniciales si la base de datos está vacía
         await this.sembrarDatosInicialesSiEsNecesario(db);
 
@@ -130,6 +133,19 @@ class GestionDatabase {
     })();
 
     return this.inicializacionPromise;
+  }
+
+  async asegurarClaveIdempotenciaProductos(db) {
+    const columnas = await db.getAllAsync("PRAGMA table_info(productos)");
+    if (!columnas.some((columna) => columna.name === "idempotency_key")) {
+      await db.execAsync(
+        "ALTER TABLE productos ADD COLUMN idempotency_key TEXT"
+      );
+    }
+
+    await db.execAsync(
+      "CREATE UNIQUE INDEX IF NOT EXISTS idx_productos_idempotency_key ON productos (idempotency_key)"
+    );
   }
 
   async sembrarDatosInicialesSiEsNecesario(db) {
@@ -278,22 +294,79 @@ class GestionDatabase {
   // ===============================
 
   async insertarProducto(p) {
+    await this.inicializar();
     const db = await this.getDb();
     const now = new Date().toISOString();
-    await db.runAsync(
-      `INSERT INTO productos (id, code, name, detail, value, price, stock, category, active, sincronizado, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
-      p.id,
-      p.code || "",
-      p.name,
-      p.detail || "",
-      p.value || `$${(p.price || 0).toFixed(2)}`,
-      p.price || 0,
-      p.stock || 0,
-      p.category || "",
-      p.active ? 1 : 0,
+    const idempotencyKey = p.idempotencyKey || p.id;
+    if (!idempotencyKey) {
+      throw new Error("Se requiere una clave de idempotencia para guardar el producto.");
+    }
+
+    const producto = {
+      id: p.id || idempotencyKey,
+      code: p.code || "",
+      name: p.name,
+      detail: p.detail || "",
+      value: p.value || `$${(Number(p.price) || 0).toFixed(2)}`,
+      price: Number(p.price) || 0,
+      stock: Number(p.stock) || 0,
+      category: p.category || "",
+      active: p.active ? 1 : 0,
+    };
+
+    const resultado = await db.runAsync(
+      `INSERT OR IGNORE INTO productos
+       (id, code, name, detail, value, price, stock, category, active, idempotency_key, sincronizado, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+      producto.id,
+      producto.code,
+      producto.name,
+      producto.detail,
+      producto.value,
+      producto.price,
+      producto.stock,
+      producto.category,
+      producto.active,
+      idempotencyKey,
       now
     );
+
+    if (resultado.changes === 0) {
+      let existentes = await db.getAllAsync(
+        `SELECT id, code, name, detail, value, price, stock, category, active
+         FROM productos WHERE idempotency_key = ? LIMIT 1`,
+        idempotencyKey
+      );
+      if (existentes.length === 0) {
+        existentes = await db.getAllAsync(
+          `SELECT id, code, name, detail, value, price, stock, category, active
+           FROM productos WHERE id = ? LIMIT 1`,
+          producto.id
+        );
+      }
+      const existente = existentes[0];
+      if (!existente) {
+        throw new Error("No se pudo guardar el producto por un conflicto de identificador.");
+      }
+
+      const mismoProducto =
+        existente.code === producto.code &&
+        existente.name === producto.name &&
+        existente.detail === producto.detail &&
+        existente.value === producto.value &&
+        Number(existente.price) === producto.price &&
+        Number(existente.stock) === producto.stock &&
+        existente.category === producto.category &&
+        Number(existente.active) === producto.active;
+
+      if (!mismoProducto) {
+        throw new Error(
+          "La clave de idempotencia ya se utilizó para otro producto."
+        );
+      }
+    }
+
+    return { ...p, ...producto, idempotencyKey };
   }
 
   async eliminarProducto(id) {

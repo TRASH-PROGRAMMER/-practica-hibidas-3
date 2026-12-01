@@ -35,6 +35,12 @@ const FORMULARIO_INICIAL = {
   activo: true,
 };
 
+function crearClaveIdempotencia() {
+  return `producto-${Date.now().toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2)}`;
+}
+
 async function sincronizarTasas(signal, onUpdate) {
   const localData = await exchangeRateRepository.obtenerTasasGuardadasLocal();
   if (signal.aborted) return;
@@ -70,10 +76,13 @@ export default function ProductoFormModal({
   const [formulario, setFormulario] = useState(FORMULARIO_INICIAL);
   const [errores, setErrores] = useState({});
   const [guardando, setGuardando] = useState(false);
+  const [errorGuardar, setErrorGuardar] = useState("");
 
   const [buscandoMoneda, setBuscandoMoneda] = useState(false);
   const [filtroMoneda, setFiltroMoneda] = useState("");
 
+  const claveIdempotenciaRef = useRef(null);
+  const guardadoEnCursoRef = useRef(false);
   const [estadoTasa, setEstadoTasa] = useState({
     rates: TASAS_RESPALDO_LOCAL.rates,
     fechaFormateada: "",
@@ -88,11 +97,14 @@ export default function ProductoFormModal({
     setFormulario(FORMULARIO_INICIAL);
     setErrores({});
     setGuardando(false);
+    setErrorGuardar("");
     setBuscandoMoneda(false);
     setFiltroMoneda("");
+    claveIdempotenciaRef.current = null;
   }, []);
 
   const handleCerrar = useCallback(() => {
+    if (guardadoEnCursoRef.current) return;
     resetFormulario();
     onClose();
   }, [onClose, resetFormulario]);
@@ -169,6 +181,7 @@ export default function ProductoFormModal({
 
   const actualizarCampo = (campo, valor) => {
     setFormulario((actual) => ({ ...actual, [campo]: valor }));
+    setErrorGuardar("");
     if (errores[campo]) {
       setErrores((actual) => ({ ...actual, [campo]: "" }));
     }
@@ -210,19 +223,26 @@ export default function ProductoFormModal({
   };
 
   const handleGuardar = async () => {
-    if (guardando) return;
+    if (guardadoEnCursoRef.current) return;
     const { nuevosErrores, codigo, stock } = validar();
     if (Object.keys(nuevosErrores).length > 0) return;
 
+    guardadoEnCursoRef.current = true;
     setGuardando(true);
+    setErrorGuardar("");
     try {
+      if (!claveIdempotenciaRef.current) {
+        claveIdempotenciaRef.current = crearClaveIdempotencia();
+      }
+
       const costoDetalle =
         conversion.monedaOrigen !== "USD"
           ? ` · Costo ${conversion.costoFormateado} ${conversion.monedaOrigen}`
           : "";
 
       const nuevoProducto = {
-        id: `${Date.now()}`,
+        id: claveIdempotenciaRef.current,
+        idempotencyKey: claveIdempotenciaRef.current,
         code: codigo,
         name: formulario.nombre.trim(),
         detail: `SKU ${codigo} · ${stock} unidades · ${formulario.categoria.trim()}${costoDetalle} · ${
@@ -237,7 +257,12 @@ export default function ProductoFormModal({
 
       await onGuardar(nuevoProducto);
       resetFormulario();
+    } catch (error) {
+      setErrorGuardar(
+        error?.message || "No se pudo guardar el producto. Inténtalo otra vez."
+      );
     } finally {
+      guardadoEnCursoRef.current = false;
       setGuardando(false);
     }
   };
@@ -608,6 +633,14 @@ export default function ProductoFormModal({
                   Revisa los campos marcados para guardar el producto.
                 </Text>
               )}
+              {errorGuardar ? (
+                <Text
+                  style={styles.formErrorSummary}
+                  accessibilityRole="alert"
+                >
+                  {errorGuardar}
+                </Text>
+              ) : null}
 
               <TouchableOpacity
                 style={[styles.saveButton, guardando && styles.saveButtonDisabled]}
