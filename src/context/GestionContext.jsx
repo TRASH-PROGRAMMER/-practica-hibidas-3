@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import { gestionDatabase } from "../services/storage/GestionDatabase";
 import { syncService } from "../services/sync/SyncService";
+import { clientSecurityChain } from "../services/security/ClientSecurityChain";
 
 export const CONFIG_MODULOS = {
   ventas: {
@@ -263,6 +264,10 @@ export function GestionProvider({ children }) {
   // ==========================================
 
   const agregarProducto = useCallback(async (producto) => {
+    clientSecurityChain.handle({
+      operation: "saveProduct",
+      product: producto,
+    });
     await gestionDatabase.insertarProducto(producto);
     dispatch({ type: "AGREGAR_PRODUCTO", payload: producto });
     return producto;

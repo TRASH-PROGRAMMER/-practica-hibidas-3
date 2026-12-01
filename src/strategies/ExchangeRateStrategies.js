@@ -1,6 +1,7 @@
 import { fetch as expoFetch } from "expo/fetch";
 import { Platform } from "react-native";
 import { gestionDatabase } from "../services/storage/GestionDatabase";
+import { clientSecurityChain } from "../services/security/ClientSecurityChain";
 import {
   EXCHANGE_RATE_API_URL,
   formatearFechaTasa,
@@ -44,6 +45,11 @@ export class ExchangeRateApiStrategy {
     }, timeoutMs);
 
     try {
+      clientSecurityChain.handle({
+        operation: "externalRequest",
+        url: EXCHANGE_RATE_API_URL,
+      });
+
       const opciones = {
         method: "GET",
         signal: controller.signal,

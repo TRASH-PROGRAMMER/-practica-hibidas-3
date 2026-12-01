@@ -15,6 +15,7 @@ import SensorUbicacion from "../components/sensorUbicacion";
 import SensorMovimiento from "../components/sensormovimiento";
 import NotificacionLocal from "../components/notificacionlocal";
 import { useGestion } from "../context/GestionContext";
+import { clientSecurityChain } from "../services/security/ClientSecurityChain";
 
 export default function PerfilScreen({ usuario, onLogout }) {
   const correo = usuario?.correo || "yo@live.uleam.edu.ec";
@@ -46,10 +47,17 @@ export default function PerfilScreen({ usuario, onLogout }) {
   const seleccionarDeGaleria = async () => {
     setSelectorFotoVisible(false);
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync(false);
-    if (!permission.granted) {
+    try {
+      clientSecurityChain.handle({
+        operation: "deviceAccess",
+        permission: "acceso a galería",
+        permissionGranted: permission.granted,
+      });
+    } catch (error) {
       Alert.alert(
         "Acceso no concedido",
-        "Puedes seguir usando tu cuenta sin una foto. Para intentarlo otra vez, elige Galería y concede acceso a las fotos seleccionadas."
+        error?.message ||
+          "Puedes seguir usando tu cuenta sin una foto. Para intentarlo otra vez, elige Galería y concede acceso a las fotos seleccionadas."
       );
       return;
     }
@@ -66,10 +74,17 @@ export default function PerfilScreen({ usuario, onLogout }) {
   const tomarFoto = async () => {
     setSelectorFotoVisible(false);
     const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
+    try {
+      clientSecurityChain.handle({
+        operation: "deviceAccess",
+        permission: "cámara",
+        permissionGranted: permission.granted,
+      });
+    } catch (error) {
       Alert.alert(
         "Cámara no disponible",
-        "Puedes continuar sin cambiar tu foto. Si lo deseas, vuelve a intentarlo y permite usar la cámara mientras la aplicación está en uso."
+        error?.message ||
+          "Puedes continuar sin cambiar tu foto. Si lo deseas, vuelve a intentarlo y permite usar la cámara mientras la aplicación está en uso."
       );
       return;
     }

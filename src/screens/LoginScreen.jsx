@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import Titulo from "../components/Titulo";
 import { useToast } from "../hooks/useToast";
+import { clientSecurityChain } from "../services/security/ClientSecurityChain";
 
 const CORREO_USUARIO = "admin@negocio.local";
 const CORREO_CLIENTE = "cliente@negocio.local";
@@ -79,6 +80,17 @@ export default function LoginScreen({ onLogin }) {
     }
 
     const correoIngresado = correo.trim().toLowerCase();
+    try {
+      clientSecurityChain.handle({
+        operation: "login",
+        email: correoIngresado,
+        password,
+      });
+    } catch (error) {
+      showError(error.message);
+      return;
+    }
+
     const esAdministrador = correoIngresado === CORREO_USUARIO;
     const esCliente = correoIngresado === CORREO_CLIENTE || CLIENTES_REALES[correoIngresado];
 

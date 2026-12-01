@@ -7,6 +7,7 @@ import {
   View,
 } from "react-native";
 import * as Location from "expo-location";
+import { clientSecurityChain } from "../services/security/ClientSecurityChain";
 
 function estimarPresion(altitud) {
   if (typeof altitud !== "number" || !Number.isFinite(altitud)) return null;
@@ -31,17 +32,18 @@ export default function SensorUbicacion() {
       }
 
       const permiso = await Location.requestForegroundPermissionsAsync();
-      if (permiso.status !== "granted") {
-        setMensaje("No se concedió permiso. Puedes continuar usando la aplicación.");
-        return;
-      }
+      clientSecurityChain.handle({
+        operation: "deviceAccess",
+        permission: "ubicación en primer plano",
+        permissionGranted: permiso.status === "granted",
+      });
 
       const resultado = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
       setUbicacion(resultado.coords);
-    } catch {
-      setMensaje("No pudimos obtener la ubicación. Inténtalo nuevamente.");
+    } catch (error) {
+      setMensaje(error?.message || "No pudimos obtener la ubicación. Inténtalo nuevamente.");
     } finally {
       setCargando(false);
     }

@@ -11,6 +11,7 @@ import {
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import { Ionicons } from "@expo/vector-icons";
+import { clientSecurityChain } from "../services/security/ClientSecurityChain";
 
 const CANAL_ID = "recordatorios-locales";
 const MARCADOR = "recordatorio-local-perfil";
@@ -88,11 +89,11 @@ export default function NotificacionLocal() {
       if (permiso !== "granted") {
         permiso = (await Notifications.requestPermissionsAsync()).status;
       }
-      if (permiso !== "granted") {
-        setMostrarBotonAjustes(true);
-        setEstado("No hay permiso para mostrar avisos. Habilita las notificaciones en los ajustes del dispositivo e inténtalo otra vez.");
-        return;
-      }
+      clientSecurityChain.handle({
+        operation: "deviceAccess",
+        permission: "notificaciones locales",
+        permissionGranted: permiso === "granted",
+      });
 
       if (recordatorio?.identificador) {
         await Notifications.cancelScheduledNotificationAsync(recordatorio.identificador);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Accelerometer } from "expo-sensors";
+import { clientSecurityChain } from "../services/security/ClientSecurityChain";
 
 const DATOS_INICIALES = { x: 0, y: 0, z: 0 };
 
@@ -32,16 +33,20 @@ export default function SensorMovimiento() {
       }
 
       const permiso = await Accelerometer.requestPermissionsAsync();
-      if (permiso.status !== "granted") {
-        Alert.alert("Permiso no concedido", "Puedes continuar usando la aplicación sin activar el sensor de movimiento.");
-        return;
-      }
+      clientSecurityChain.handle({
+        operation: "deviceAccess",
+        permission: "sensor de movimiento",
+        permissionGranted: permiso.status === "granted",
+      });
 
       Accelerometer.setUpdateInterval(250);
       const nuevaSuscripcion = Accelerometer.addListener(setDatos);
       setSuscripcion(nuevaSuscripcion);
-    } catch {
-      Alert.alert("No se pudo activar", "Intenta activar el sensor de movimiento nuevamente.");
+    } catch (error) {
+      Alert.alert(
+        "No se pudo activar",
+        error?.message || "Intenta activar el sensor de movimiento nuevamente."
+      );
     } finally {
       setCargando(false);
     }

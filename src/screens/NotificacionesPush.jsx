@@ -14,6 +14,7 @@ import { AndroidImportance } from "expo-notifications";
 import Constants from "expo-constants";
 import { Ionicons } from "@expo/vector-icons";
 import Titulo from "../components/Titulo";
+import { clientSecurityChain } from "../services/security/ClientSecurityChain";
 
 // Handler global para asegurar que las notificaciones se muestren en primer plano
 Notifications.setNotificationHandler({
@@ -112,12 +113,19 @@ export default function NotificacionesPush({ setPantallaActual }) {
         concedido = nuevosPermisos.granted;
       }
 
-      if (!concedido) {
+      try {
+        clientSecurityChain.handle({
+          operation: "deviceAccess",
+          permission: "notificaciones push",
+          permissionGranted: concedido,
+        });
+      } catch (error) {
         setMostrarBotonAjustes(true);
         setEstado("Permiso denegado; habilita las notificaciones en los ajustes.");
         Alert.alert(
           "Permisos requeridos",
-          "Las notificaciones están desactivadas. Actívalas en la configuración de tu teléfono."
+          error?.message ||
+            "Las notificaciones están desactivadas. Actívalas en la configuración de tu teléfono."
         );
         return;
       }
