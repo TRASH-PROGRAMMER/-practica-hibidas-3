@@ -1,7 +1,3 @@
-import { fetch } from "expo/fetch";
-import { Platform } from "react-native";
-import { gestionDatabase } from "../storage/GestionDatabase";
-
 export const EXCHANGE_RATE_API_URL = "https://open.er-api.com/v6/latest/USD";
 export const EXCHANGE_RATE_PROVIDER_URL = "https://www.exchangerate-api.com";
 export const EXCHANGE_RATE_ATTRIBUTION_TEXT = "Rates By Exchange Rate API";
@@ -63,8 +59,6 @@ export const TASAS_RESPALDO_LOCAL = {
     JPY: 159.631828,
   },
 };
-
-let memoriaCache = null;
 
 export function obtenerMonedaInfo(codigo) {
   const code = String(codigo || "USD").toUpperCase();
@@ -150,7 +144,6 @@ export function convertirCostoAUsd(costoInput, monedaOrigen, rates) {
       tasaInversaTexto,
     };
   }
-
   if (!tieneTasa) {
     return {
       valido: false,
@@ -192,192 +185,4 @@ export function convertirCostoAUsd(costoInput, monedaOrigen, rates) {
     tasaPrincipalTexto,
     tasaInversaTexto,
   };
-}
-
-/**
- * Lee inmediatamente las tasas guardadas en SQLite (o caché en memoria) sin red.
- */
-export async function obtenerTasasGuardadasLocal() {
-  try {
-    const dbCached = await gestionDatabase.obtenerTasasCambio("USD");
-    if (dbCached?.rates?.USD) {
-      memoriaCache = dbCached;
-      return {
-        ...dbCached,
-        estado: "guardada",
-        fechaFormateada: formatearFechaTasa(
-          dbCached.timeLastUpdateUtc,
-          dbCached.timeLastUpdateUnix
-        ),
-      };
-    }
-  } catch (err) {
-    console.warn("No se pudo leer tasa guardada desde SQLite:", err);
-  }
-
-  const fallback = memoriaCache || TASAS_RESPALDO_LOCAL;
-  return {
-    ...fallback,
-    estado: "guardada",
-    fechaFormateada: formatearFechaTasa(
-      fallback.timeLastUpdateUtc,
-      fallback.timeLastUpdateUnix
-    ),
-  };
-}
-
-function tieneTasas(cache) {
-  return Boolean(cache?.rates?.USD);
-}
-
-function cacheEstaVigente(cache, ahoraUnix = Math.floor(Date.now() / 1000)) {
-  const proximaActualizacion = Number(cache?.timeNextUpdateUnix);
-  return (
-    tieneTasas(cache) &&
-    Number.isFinite(proximaActualizacion) &&
-    proximaActualizacion > ahoraUnix
-  );
-}
-
-function crearResultadoGuardado(cache, error) {
-  return {
-    ...cache,
-    estado: "guardada",
-    ...(error ? { error } : {}),
-    fechaFormateada: formatearFechaTasa(
-      cache.timeLastUpdateUtc,
-      cache.timeLastUpdateUnix
-    ),
-  };
-}
-
-/**
- * Obtiene tasas en línea desde ExchangeRate-API y las persiste en SQLite.
- * Solo consulta la API cuando no hay tasas guardadas vigentes.
- * Si no hay conexión o la petición falla, devuelve las tasas guardadas localmente.
- */
-export async function obtenerTasasCambio({ signal, timeoutMs = 10000 } = {}) {
-  let cachedEnSQLite = null;
-  try {
-    cachedEnSQLite = await gestionDatabase.obtenerTasasCambio("USD");
-    if (tieneTasas(cachedEnSQLite)) {
-      memoriaCache = cachedEnSQLite;
-    }
-  } catch (err) {
-    console.warn("Error leyendo tasas previas de SQLite:", err);
-  }
-
-  if (signal?.aborted) {
-    return { cancelado: true };
-  }
-
-  if (cacheEstaVigente(cachedEnSQLite)) {
-    return crearResultadoGuardado(cachedEnSQLite);
-  }
-
-  if (cacheEstaVigente(memoriaCache)) {
-    return crearResultadoGuardado(memoriaCache);
-  }
-
-  const cached = tieneTasas(cachedEnSQLite)
-    ? cachedEnSQLite
-    : tieneTasas(memoriaCache)
-    ? memoriaCache
-    : null;
-
-  const controller = new AbortController();
-  let timeoutId = null;
-  let abortedByCaller = false;
-
-  const onCallerAbort = () => {
-    abortedByCaller = true;
-    controller.abort();
-  };
-
-  if (signal) {
-    if (signal.aborted) {
-      return { cancelado: true };
-    }
-    signal.addEventListener("abort", onCallerAbort);
-  }
-
-  timeoutId = setTimeout(() => {
-    controller.abort();
-  }, timeoutMs);
-
-  try {
-    const fetchOptions = {
-      method: "GET",
-      signal: controller.signal,
-    };
-
-    if (Platform.OS === "web") {
-      fetchOptions.cache = "no-store";
-    } else {
-      fetchOptions.headers = { "Cache-Control": "no-cache" };
-    }
-
-    const response = await fetch(EXCHANGE_RATE_API_URL, fetchOptions);
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-
-    const data = await response.json();
-    if (data?.result !== "success" || !data?.rates || !data.rates.USD) {
-      throw new Error("Respuesta inválida del proveedor de tasas");
-    }
-
-    const timeNextUpdateUnix = Number(data.time_next_update_unix);
-    if (
-      !Number.isFinite(timeNextUpdateUnix) ||
-      timeNextUpdateUnix <= Math.floor(Date.now() / 1000)
-    ) {
-      throw new Error("La respuesta no contiene una próxima actualización válida");
-    }
-
-    const payload = {
-      baseCode: data.base_code || "USD",
-      rates: data.rates,
-      timeLastUpdateUtc: data.time_last_update_utc || new Date().toUTCString(),
-      timeLastUpdateUnix:
-        Number(data.time_last_update_unix) || Math.floor(Date.now() / 1000),
-      timeNextUpdateUnix,
-      fetchedAt: new Date().toISOString(),
-    };
-
-    memoriaCache = payload;
-    try {
-      await gestionDatabase.guardarTasasCambio(payload);
-    } catch (dbErr) {
-      console.warn("Error guardando tasas en SQLite:", dbErr);
-    }
-
-    return {
-      ...payload,
-      estado: "en_linea",
-      fechaFormateada: formatearFechaTasa(
-        payload.timeLastUpdateUtc,
-        payload.timeLastUpdateUnix
-      ),
-    };
-  } catch (error) {
-    if (abortedByCaller) {
-      return { cancelado: true };
-    }
-
-    const tieneRespaldoGuardado = tieneTasas(cached) || tieneTasas(memoriaCache);
-    const respaldo = cached?.rates?.USD
-      ? cached
-      : memoriaCache?.rates?.USD
-      ? memoriaCache
-      : TASAS_RESPALDO_LOCAL;
-
-    return {
-      ...crearResultadoGuardado(respaldo, error?.message || "Sin conexión"),
-      estado: tieneRespaldoGuardado ? "guardada" : "respaldo",
-    };
-  } finally {
-    if (timeoutId) clearTimeout(timeoutId);
-    if (signal) signal.removeEventListener("abort", onCallerAbort);
-  }
 }

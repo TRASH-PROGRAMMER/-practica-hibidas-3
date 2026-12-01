@@ -21,10 +21,9 @@ import {
   EXCHANGE_RATE_PROVIDER_URL,
   MONEDAS_COMUNES,
   obtenerMonedaInfo,
-  obtenerTasasCambio,
-  obtenerTasasGuardadasLocal,
   TASAS_RESPALDO_LOCAL,
 } from "../services/currency/ExchangeRateService";
+import { exchangeRateRepository } from "../repositories/ExchangeRateRepository";
 
 const FORMULARIO_INICIAL = {
   codigo: "",
@@ -37,7 +36,7 @@ const FORMULARIO_INICIAL = {
 };
 
 async function sincronizarTasas(signal, onUpdate) {
-  const localData = await obtenerTasasGuardadasLocal();
+  const localData = await exchangeRateRepository.obtenerTasasGuardadasLocal();
   if (signal.aborted) return;
 
   if (localData) {
@@ -50,7 +49,7 @@ async function sincronizarTasas(signal, onUpdate) {
     });
   }
 
-  const res = await obtenerTasasCambio({ signal });
+  const res = await exchangeRateRepository.obtenerTasasCambio({ signal });
   if (signal.aborted || res?.cancelado) return;
 
   onUpdate({
