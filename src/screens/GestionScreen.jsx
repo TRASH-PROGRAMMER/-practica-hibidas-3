@@ -10,11 +10,11 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  Switch,
   ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Titulo from "../components/Titulo";
+import ProductoFormModal from "../components/ProductoFormModal";
 import { useGestion } from "../context/GestionContext";
 
 export default function GestionScreen({ modulo, setPantallaActual }) {
@@ -45,15 +45,6 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
 
   // Modal para Productos
   const [modalProductoVisible, setModalProductoVisible] = useState(false);
-  const [formularioProducto, setFormularioProducto] = useState({
-    codigo: "",
-    nombre: "",
-    precio: "",
-    stock: "",
-    categoria: "",
-    activo: true,
-  });
-  const [erroresProducto, setErroresProducto] = useState({});
 
   // Modal genérico para Ventas, Facturas, Clientes, Deudas
   const [modalGenericoVisible, setModalGenericoVisible] = useState(false);
@@ -72,75 +63,15 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
 
   // --- Handlers de Productos ---
   const abrirFormularioProducto = () => {
-    setFormularioProducto({
-      codigo: "",
-      nombre: "",
-      precio: "",
-      stock: "",
-      categoria: "",
-      activo: true,
-    });
-    setErroresProducto({});
     setModalProductoVisible(true);
   };
 
-  const actualizarCampoProducto = (campo, valor) => {
-    setFormularioProducto((actual) => ({ ...actual, [campo]: valor }));
-    if (erroresProducto[campo]) {
-      setErroresProducto((actual) => ({ ...actual, [campo]: "" }));
-    }
-  };
-
-  const validarProducto = () => {
-    const nuevosErrores = {};
-    const codigo = formularioProducto.codigo.trim().toUpperCase();
-    const precio = Number(formularioProducto.precio.replace(",", "."));
-    const stock = Number(formularioProducto.stock);
-
-    if (!codigo) nuevosErrores.codigo = "Escribe un código para identificarlo.";
-    else if (items.some((item) => item.code?.toUpperCase() === codigo)) {
-      nuevosErrores.codigo = "Ese código ya está registrado.";
-    }
-    if (formularioProducto.nombre.trim().length < 3) {
-      nuevosErrores.nombre = "Escribe un nombre de al menos 3 caracteres.";
-    }
-    if (!Number.isFinite(precio) || precio <= 0) {
-      nuevosErrores.precio = "Ingresa un precio mayor que 0.";
-    }
-    if (!Number.isInteger(stock) || stock < 0) {
-      nuevosErrores.stock = "Usa un número entero igual o mayor que 0.";
-    }
-    if (!formularioProducto.categoria.trim()) {
-      nuevosErrores.categoria = "Indica una categoría.";
-    }
-
-    setErroresProducto(nuevosErrores);
-    return { nuevosErrores, codigo, precio, stock };
-  };
-
-  const guardarProducto = async () => {
-    const { nuevosErrores, codigo, precio, stock } = validarProducto();
-    if (Object.keys(nuevosErrores).length > 0) return;
-
-    const nuevoProducto = {
-      id: `${Date.now()}`,
-      code: codigo,
-      name: formularioProducto.nombre.trim(),
-      detail: `SKU ${codigo} · ${stock} unidades · ${formularioProducto.categoria.trim()} · ${
-        formularioProducto.activo ? "Activo" : "Inactivo"
-      }`,
-      value: `$${precio.toFixed(2)}`,
-      price: precio,
-      stock,
-      category: formularioProducto.categoria.trim(),
-      active: formularioProducto.activo,
-    };
-
+  const guardarProducto = async (nuevoProducto) => {
     await agregarProducto(nuevoProducto);
     setModalProductoVisible(false);
     Alert.alert(
       "Guardado en SQLite",
-      `${nuevoProducto.name} persistido en disco y marcado para sincronización con la nube.`
+      `${nuevoProducto.name} (${nuevoProducto.value} USD) persistido en disco y marcado para sincronización con la nube.`
     );
   };
 
@@ -440,121 +371,12 @@ export default function GestionScreen({ modulo, setPantallaActual }) {
       </ScrollView>
 
       {/* MODAL 1: NUEVO PRODUCTO */}
-      <Modal
+      <ProductoFormModal
         visible={modalProductoVisible}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setModalProductoVisible(false)}
-      >
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-        >
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <View style={styles.modalTitleContainer}>
-                <Text style={styles.modalIcon}>+</Text>
-                <View>
-                  <Text style={styles.modalTitle}>Nuevo producto</Text>
-                  <Text style={styles.modalSubtitle}>Persistido en SQLite y sincronizado con catálogo</Text>
-                </View>
-              </View>
-              <TouchableOpacity
-                onPress={() => setModalProductoVisible(false)}
-                accessibilityRole="button"
-                accessibilityLabel="Cerrar formulario"
-                style={styles.closeButton}
-              >
-                <Text style={styles.closeButtonText}>×</Text>
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.formContent}>
-              <CampoProducto
-                icono="#"
-                etiqueta="Código"
-                placeholder="Ej. CAF-500"
-                value={formularioProducto.codigo}
-                onChangeText={(value) => actualizarCampoProducto("codigo", value)}
-                error={erroresProducto.codigo}
-                autoCapitalize="characters"
-              />
-              <CampoProducto
-                icono="Aa"
-                etiqueta="Nombre"
-                placeholder="Ej. Café molido 500 g"
-                value={formularioProducto.nombre}
-                onChangeText={(value) => actualizarCampoProducto("nombre", value)}
-                error={erroresProducto.nombre}
-              />
-              <View style={styles.fieldRow}>
-                <View style={styles.halfField}>
-                  <CampoProducto
-                    icono="$"
-                    etiqueta="Precio"
-                    placeholder="0.00"
-                    value={formularioProducto.precio}
-                    onChangeText={(value) => actualizarCampoProducto("precio", value)}
-                    error={erroresProducto.precio}
-                    keyboardType="decimal-pad"
-                  />
-                </View>
-                <View style={styles.halfField}>
-                  <CampoProducto
-                    icono="#"
-                    etiqueta="Stock"
-                    placeholder="0"
-                    value={formularioProducto.stock}
-                    onChangeText={(value) => actualizarCampoProducto("stock", value)}
-                    error={erroresProducto.stock}
-                    keyboardType="number-pad"
-                  />
-                </View>
-              </View>
-              <CampoProducto
-                icono="◇"
-                etiqueta="Categoría"
-                placeholder="Ej. Alimentos"
-                value={formularioProducto.categoria}
-                onChangeText={(value) => actualizarCampoProducto("categoria", value)}
-                error={erroresProducto.categoria}
-              />
-
-              <View style={styles.activeRow}>
-                <View style={styles.activeTextContainer}>
-                  <Text style={styles.activeIcon}>✓</Text>
-                  <View>
-                    <Text style={styles.activeTitle}>Producto activo</Text>
-                    <Text style={styles.activeDescription}>Visible en el portal de clientes y ventas</Text>
-                  </View>
-                </View>
-                <Switch
-                  value={formularioProducto.activo}
-                  onValueChange={(value) => actualizarCampoProducto("activo", value)}
-                  trackColor={{ false: "#d7ddd8", true: "#a8d5c3" }}
-                  thumbColor={formularioProducto.activo ? "#1f6f5b" : "#f4f4f4"}
-                  accessibilityLabel="Producto activo"
-                />
-              </View>
-
-              {Object.keys(erroresProducto).some((campo) => erroresProducto[campo]) && (
-                <Text style={styles.formErrorSummary}>Revisa los campos marcados para guardar el producto.</Text>
-              )}
-
-              <TouchableOpacity
-                style={styles.saveButton}
-                onPress={guardarProducto}
-                accessibilityRole="button"
-                accessibilityLabel="Guardar producto"
-                activeOpacity={0.8}
-              >
-                <Text style={styles.saveButtonIcon}>✓</Text>
-                <Text style={styles.saveButtonText}>Guardar producto en SQLite</Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        productosExistentes={items}
+        onClose={() => setModalProductoVisible(false)}
+        onGuardar={guardarProducto}
+      />
 
       {/* MODAL 2: FORMULARIO GENÉRICO (VENTAS, FACTURAS, CLIENTES, DEUDAS) */}
       <Modal
@@ -935,8 +757,6 @@ const styles = StyleSheet.create({
   closeButtonText: { color: "#748078", fontSize: 30, lineHeight: 28 },
   formContent: { padding: 20, paddingBottom: 30 },
   field: { marginBottom: 14, flex: 1 },
-  fieldRow: { flexDirection: "row", gap: 10 },
-  halfField: { flex: 1 },
   fieldLabel: { color: "#20352f", fontSize: 13, fontWeight: "700", marginBottom: 6 },
   fieldIcon: { color: "#c2643d", fontWeight: "800" },
   input: {
@@ -951,38 +771,6 @@ const styles = StyleSheet.create({
   },
   inputError: { borderColor: "#c2643d", backgroundColor: "#fff8f3" },
   errorText: { color: "#b65335", fontSize: 11, marginTop: 4 },
-  activeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderTopWidth: 1,
-    borderTopColor: "#e5e8df",
-    paddingTop: 15,
-    marginTop: 2,
-    marginBottom: 18,
-  },
-  activeTextContainer: { flexDirection: "row", alignItems: "center", flex: 1 },
-  activeIcon: {
-    color: "#1f6f5b",
-    backgroundColor: "#dceee6",
-    borderRadius: 14,
-    width: 28,
-    height: 28,
-    lineHeight: 28,
-    textAlign: "center",
-    fontWeight: "800",
-    marginRight: 9,
-  },
-  activeTitle: { color: "#20352f", fontSize: 13, fontWeight: "700" },
-  activeDescription: { color: "#748078", fontSize: 11, marginTop: 3 },
-  formErrorSummary: {
-    color: "#b65335",
-    backgroundColor: "#fff1e8",
-    borderRadius: 8,
-    padding: 10,
-    fontSize: 12,
-    marginBottom: 12,
-  },
   saveButton: {
     flexDirection: "row",
     alignItems: "center",
