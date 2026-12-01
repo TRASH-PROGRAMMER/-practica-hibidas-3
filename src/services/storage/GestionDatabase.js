@@ -11,6 +11,7 @@ class GestionDatabase {
   constructor() {
     this.db = null;
     this.inicializado = false;
+    this.inicializacionPromise = null;
   }
 
   async getDb() {
@@ -22,9 +23,13 @@ class GestionDatabase {
 
   async inicializar() {
     if (this.inicializado) return;
-    const db = await this.getDb();
+    if (this.inicializacionPromise) return this.inicializacionPromise;
 
-    // 1. Crear tablas si no existen
+    this.inicializacionPromise = (async () => {
+      try {
+        const db = await this.getDb();
+
+        // 1. Crear tablas si no existen
     await db.execAsync(`
       CREATE TABLE IF NOT EXISTS productos (
         id TEXT PRIMARY KEY,
@@ -104,12 +109,27 @@ class GestionDatabase {
         clave TEXT PRIMARY KEY,
         valor TEXT
       );
+
+      CREATE TABLE IF NOT EXISTS tasas_cambio (
+        base_code TEXT PRIMARY KEY,
+        rates_json TEXT NOT NULL,
+        time_last_update_utc TEXT,
+        time_last_update_unix INTEGER,
+        time_next_update_unix INTEGER,
+        fetched_at TEXT
+      );
     `);
 
-    // 2. Sembrar datos iniciales si la base de datos está vacía
-    await this.sembrarDatosInicialesSiEsNecesario(db);
+        // 2. Sembrar datos iniciales si la base de datos está vacía
+        await this.sembrarDatosInicialesSiEsNecesario(db);
 
-    this.inicializado = true;
+        this.inicializado = true;
+      } finally {
+        this.inicializacionPromise = null;
+      }
+    })();
+
+    return this.inicializacionPromise;
   }
 
   async sembrarDatosInicialesSiEsNecesario(db) {
@@ -526,6 +546,52 @@ class GestionDatabase {
       "INSERT OR REPLACE INTO sync_metadata (clave, valor) VALUES ('ultima_sincronizacion', ?)",
       now
     );
+  }
+
+  // ===============================
+  // CACHÉ DE TASAS DE CAMBIO (SQLITE)
+  // ===============================
+
+  async guardarTasasCambio(tasaData) {
+    await this.inicializar();
+    const db = await this.getDb();
+    const baseCode = tasaData.baseCode || "USD";
+    await db.runAsync(
+      `INSERT OR REPLACE INTO tasas_cambio
+       (base_code, rates_json, time_last_update_utc, time_last_update_unix, time_next_update_unix, fetched_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      baseCode,
+      JSON.stringify(tasaData.rates || {}),
+      tasaData.timeLastUpdateUtc || "",
+      tasaData.timeLastUpdateUnix || 0,
+      tasaData.timeNextUpdateUnix || 0,
+      tasaData.fetchedAt || new Date().toISOString()
+    );
+  }
+
+  async obtenerTasasCambio(baseCode = "USD") {
+    await this.inicializar();
+    const db = await this.getDb();
+    const rows = await db.getAllAsync(
+      "SELECT * FROM tasas_cambio WHERE base_code = ? LIMIT 1",
+      baseCode
+    );
+    if (!rows || rows.length === 0) return null;
+
+    const row = rows[0];
+    try {
+      const rates = JSON.parse(row.rates_json);
+      return {
+        baseCode: row.base_code,
+        rates,
+        timeLastUpdateUtc: row.time_last_update_utc,
+        timeLastUpdateUnix: row.time_last_update_unix,
+        timeNextUpdateUnix: row.time_next_update_unix,
+        fetchedAt: row.fetched_at,
+      };
+    } catch {
+      return null;
+    }
   }
 }
 
