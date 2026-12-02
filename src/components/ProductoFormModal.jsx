@@ -24,6 +24,11 @@ import {
   TASAS_RESPALDO_LOCAL,
 } from "../services/currency/ExchangeRateService";
 import { exchangeRateRepository } from "../repositories/ExchangeRateRepository";
+import {
+  appObserver,
+  getNetworkState,
+  publishOperationEvent,
+} from "../services/observers/AppObserver";
 
 const FORMULARIO_INICIAL = {
   codigo: "",
@@ -42,29 +47,61 @@ function crearClaveIdempotencia() {
 }
 
 async function sincronizarTasas(signal, onUpdate) {
-  const localData = await exchangeRateRepository.obtenerTasasGuardadasLocal();
-  if (signal.aborted) return;
+  const startedAt = Date.now();
+  publishOperationEvent("exchange-rates.load", "started");
 
-  if (localData) {
+  try {
+    const localData = await exchangeRateRepository.obtenerTasasGuardadasLocal();
+    if (signal.aborted) {
+      publishOperationEvent("exchange-rates.load", "cancelled", startedAt);
+      return;
+    }
+
+    if (localData) {
+      onUpdate({
+        rates: localData.rates,
+        fechaFormateada: localData.fechaFormateada,
+        origen: "guardada",
+        error: "",
+        actualizando: true,
+      });
+    }
+
+    const res = await exchangeRateRepository.obtenerTasasCambio({ signal });
+    if (signal.aborted || res?.cancelado) {
+      publishOperationEvent("exchange-rates.load", "cancelled", startedAt);
+      return;
+    }
+
     onUpdate({
-      rates: localData.rates,
-      fechaFormateada: localData.fechaFormateada,
-      origen: "guardada",
-      error: "",
-      actualizando: true,
+      rates: res.rates,
+      fechaFormateada: res.fechaFormateada,
+      origen: res.estado,
+      error: res.error || "",
+      actualizando: false,
+    });
+    publishOperationEvent("exchange-rates.load", "completed", startedAt, {
+      source: res.estado,
+    });
+  } catch (error) {
+    if (signal.aborted) {
+      publishOperationEvent("exchange-rates.load", "cancelled", startedAt);
+      return;
+    }
+
+    const message = error?.message || "No se pudieron cargar las tasas.";
+    onUpdate({
+      rates: TASAS_RESPALDO_LOCAL.rates,
+      fechaFormateada: "",
+      origen: "respaldo",
+      error: message,
+      actualizando: false,
+    });
+    publishOperationEvent("exchange-rates.load", "failed", startedAt, {
+      errorName: error?.name || "Error",
+      message,
     });
   }
-
-  const res = await exchangeRateRepository.obtenerTasasCambio({ signal });
-  if (signal.aborted || res?.cancelado) return;
-
-  onUpdate({
-    rates: res.rates,
-    fechaFormateada: res.fechaFormateada,
-    origen: res.estado,
-    error: res.error || "",
-    actualizando: false,
-  });
 }
 
 export default function ProductoFormModal({
@@ -90,8 +127,30 @@ export default function ProductoFormModal({
     error: "",
     actualizando: false,
   });
+  const [estadoRed, setEstadoRed] = useState(getNetworkState);
 
   const controllerRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = appObserver.subscribe((event) => {
+      if (event.type === "network.state.changed") {
+        setEstadoRed(event);
+      }
+    });
+
+    Promise.resolve().then(() => {
+      const estadoActual = getNetworkState();
+      if (active && estadoActual) {
+        setEstadoRed(estadoActual);
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
 
   const resetFormulario = useCallback(() => {
     setFormulario(FORMULARIO_INICIAL);
@@ -227,6 +286,8 @@ export default function ProductoFormModal({
     const { nuevosErrores, codigo, stock } = validar();
     if (Object.keys(nuevosErrores).length > 0) return;
 
+    const startedAt = Date.now();
+    publishOperationEvent("product.save", "started");
     guardadoEnCursoRef.current = true;
     setGuardando(true);
     setErrorGuardar("");
@@ -256,11 +317,16 @@ export default function ProductoFormModal({
       };
 
       await onGuardar(nuevoProducto);
+      publishOperationEvent("product.save", "completed", startedAt);
       resetFormulario();
     } catch (error) {
-      setErrorGuardar(
-        error?.message || "No se pudo guardar el producto. Inténtalo otra vez."
-      );
+      const message =
+        error?.message || "No se pudo guardar el producto. Inténtalo otra vez.";
+      setErrorGuardar(message);
+      publishOperationEvent("product.save", "failed", startedAt, {
+        errorName: error?.name || "Error",
+        message,
+      });
     } finally {
       guardadoEnCursoRef.current = false;
       setGuardando(false);
@@ -595,6 +661,13 @@ export default function ProductoFormModal({
                   {estadoTasa.error ? (
                     <Text style={styles.conversionError}>
                       No se pudo actualizar; se usan tasas locales. {estadoTasa.error}
+                    </Text>
+                  ) : null}
+                  {estadoRed?.isConnected === false ||
+                  estadoRed?.isInternetReachable === false ? (
+                    <Text style={styles.conversionError}>
+                      Sin conexión a Internet. Se usarán las tasas guardadas o el
+                      respaldo local.
                     </Text>
                   ) : null}
                 </View>

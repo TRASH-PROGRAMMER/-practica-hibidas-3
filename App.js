@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   SafeAreaView,
   StyleSheet,
@@ -20,6 +20,12 @@ import NotificacionesPush from "./src/screens/NotificacionesPush";
 import MenuInferior from "./src/components/MenuInferior";
 import { GestionProvider, useGestion } from "./src/context/GestionContext";
 import { ToastContainer, useToast } from "./src/hooks/useToast";
+import * as Network from "expo-network";
+import {
+  appObserver,
+  publishAppEvent,
+  publishNetworkState,
+} from "./src/services/observers/AppObserver";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -33,6 +39,38 @@ Notifications.setNotificationHandler({
 
 function AppContent({ isLoggedIn, usuario, pantallaActual, setPantallaActual, onLogin, onLogout }) {
   const { reiniciarEstado } = useGestion();
+  const networkEventReceived = useRef(false);
+
+  useEffect(() => {
+    const unsubscribe = appObserver.subscribe((event) => {
+      if (__DEV__) {
+        console.info("[AppObserver]", event.type, event);
+      }
+    });
+
+    const networkSubscription = Network.addNetworkStateListener((state) => {
+      networkEventReceived.current = true;
+      publishNetworkState(state);
+    });
+
+    Network.getNetworkStateAsync()
+      .then((state) => {
+        if (!networkEventReceived.current) {
+          publishNetworkState(state);
+        }
+      })
+      .catch((error) => {
+        publishAppEvent("network.monitor.error", {
+          errorName: error?.name || "Error",
+          message: error?.message || "No se pudo consultar la conectividad.",
+        });
+      });
+
+    return () => {
+      unsubscribe();
+      networkSubscription.remove();
+    };
+  }, []);
 
   const handleLogin = (user) => {
     onLogin(user);
