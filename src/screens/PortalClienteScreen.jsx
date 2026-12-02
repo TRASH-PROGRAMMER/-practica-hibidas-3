@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -11,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import Modal from "../components/AccessibleModal";
 import Titulo from "../components/Titulo";
 import { useGestion } from "../context/GestionContext";
 

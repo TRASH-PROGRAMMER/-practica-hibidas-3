@@ -3,7 +3,6 @@ import {
   Alert,
   FlatList,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -14,6 +13,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import Modal from "../components/AccessibleModal";
 import Titulo from "../components/Titulo";
 import ProductoFormModal from "../components/ProductoFormModal";
 import { useGestion } from "../context/GestionContext";

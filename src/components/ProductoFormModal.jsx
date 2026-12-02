@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Linking,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -12,9 +12,13 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import AccessibleModal from "./AccessibleModal";
+import { useAccessibilitySettings } from "../context/AccessibilityContext";
+import { highContrastColors } from "../theme/accessibility";
 import {
   convertirCostoAUsd,
   EXCHANGE_RATE_ATTRIBUTION_TEXT,
@@ -128,6 +132,8 @@ export default function ProductoFormModal({
     actualizando: false,
   });
   const [estadoRed, setEstadoRed] = useState(getNetworkState);
+  const { width } = useWindowDimensions();
+  const { highContrast, screenReaderEnabled } = useAccessibilitySettings();
 
   const controllerRef = useRef(null);
 
@@ -318,6 +324,9 @@ export default function ProductoFormModal({
 
       await onGuardar(nuevoProducto);
       publishOperationEvent("product.save", "completed", startedAt);
+      if (screenReaderEnabled) {
+        AccessibilityInfo.announceForAccessibility("Producto guardado.");
+      }
       resetFormulario();
     } catch (error) {
       const message =
@@ -355,7 +364,7 @@ export default function ProductoFormModal({
   const esEnLinea = estadoTasa.origen === "en_linea";
 
   return (
-    <Modal
+    <AccessibleModal
       visible={visible}
       animationType="slide"
       transparent
@@ -365,17 +374,39 @@ export default function ProductoFormModal({
         style={styles.modalOverlay}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <View style={styles.modalCard}>
-          <View style={styles.modalHeader}>
+        <View
+          style={[
+            styles.modalCard,
+            { width: Math.min(width - 24, 760), alignSelf: "center" },
+            highContrast && styles.highContrastModalCard,
+          ]}
+        >
+          <View
+            style={[
+              styles.modalHeader,
+              highContrast && styles.highContrastBorder,
+            ]}
+          >
             <View style={styles.modalTitleContainer}>
               <Text style={styles.modalIcon}>
                 {buscandoMoneda ? "⇄" : "+"}
               </Text>
               <View style={styles.modalHeaderCopy}>
-                <Text style={styles.modalTitle}>
+                <Text
+                  style={[
+                    styles.modalTitle,
+                    highContrast && styles.highContrastText,
+                  ]}
+                  accessibilityRole="header"
+                >
                   {buscandoMoneda ? "Moneda de origen" : "Nuevo producto"}
                 </Text>
-                <Text style={styles.modalSubtitle}>
+                <Text
+                  style={[
+                    styles.modalSubtitle,
+                    highContrast && styles.highContrastMutedText,
+                  ]}
+                >
                   {buscandoMoneda
                     ? "Selecciona la moneda del costo; se guardará en USD"
                     : "Persistido en SQLite con precio guardado en USD"}
@@ -389,8 +420,14 @@ export default function ProductoFormModal({
                 buscandoMoneda ? "Volver al formulario" : "Cerrar formulario"
               }
               style={styles.closeButton}
+              hitSlop={8}
             >
-              <Text style={styles.closeButtonText}>
+              <Text
+                style={[
+                  styles.closeButtonText,
+                  highContrast && styles.highContrastText,
+                ]}
+              >
                 {buscandoMoneda ? "←" : "×"}
               </Text>
             </TouchableOpacity>
@@ -399,9 +436,14 @@ export default function ProductoFormModal({
           {buscandoMoneda ? (
             <View style={styles.pickerContainer}>
               <TextInput
-                style={styles.searchCurrencyInput}
+                style={[
+                  styles.searchCurrencyInput,
+                  highContrast && styles.highContrastInput,
+                ]}
                 placeholder="Buscar código o país (ej. EUR, COP, PEN)..."
-                placeholderTextColor="#9aa59d"
+                placeholderTextColor={
+                  highContrast ? highContrastColors.mutedText : "#64748b"
+                }
                 value={filtroMoneda}
                 onChangeText={setFiltroMoneda}
                 autoCapitalize="characters"
@@ -410,6 +452,7 @@ export default function ProductoFormModal({
               <ScrollView
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={styles.currencyListContent}
+                contentInsetAdjustmentBehavior="automatic"
               >
                 {catalogoTodasMonedas.map((mon) => {
                   const activa = formulario.moneda === mon.codigo;
@@ -420,24 +463,34 @@ export default function ProductoFormModal({
                       style={[
                         styles.currencyRowItem,
                         activa && styles.currencyRowItemActive,
+                        highContrast && styles.highContrastControl,
                       ]}
                       onPress={() => {
                         actualizarCampo("moneda", mon.codigo);
                         setBuscandoMoneda(false);
                       }}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`${mon.nombre}, ${mon.codigo}`}
+                      accessibilityState={{ checked: activa }}
                     >
                       <View>
                         <Text
                           style={[
                             styles.currencyRowCode,
                             activa && styles.currencyRowTextActive,
+                            highContrast && styles.highContrastText,
                           ]}
                         >
                           {mon.codigo}
                           {mon.nombre !== mon.codigo ? ` · ${mon.nombre}` : ""}
                         </Text>
                         {rateVal ? (
-                          <Text style={styles.currencyRowRate}>
+                          <Text
+                            style={[
+                              styles.currencyRowRate,
+                              highContrast && styles.highContrastMutedText,
+                            ]}
+                          >
                             1 USD = {rateVal} {mon.codigo}
                           </Text>
                         ) : null}
@@ -458,6 +511,7 @@ export default function ProductoFormModal({
             <ScrollView
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.formContent}
+              contentInsetAdjustmentBehavior="automatic"
             >
               <CampoFormulario
                 icono="#"
@@ -480,7 +534,12 @@ export default function ProductoFormModal({
               {/* Selector de moneda de origen */}
               <View style={styles.currencySelectorBlock}>
                 <View style={styles.currencyHeaderRow}>
-                  <Text style={styles.fieldLabel}>
+                  <Text
+                    style={[
+                      styles.fieldLabel,
+                      highContrast && styles.highContrastText,
+                    ]}
+                  >
                     <Text style={styles.fieldIcon}>⇄ </Text>
                     Moneda de origen
                   </Text>
@@ -488,8 +547,14 @@ export default function ProductoFormModal({
                     onPress={() => setBuscandoMoneda(true)}
                     accessibilityRole="button"
                     accessibilityLabel="Ver todas las monedas disponibles"
+                    hitSlop={8}
                   >
-                    <Text style={styles.verTodasMonedas}>
+                    <Text
+                      style={[
+                        styles.verTodasMonedas,
+                        highContrast && styles.highContrastText,
+                      ]}
+                    >
                       Todas ({Object.keys(estadoTasa.rates || {}).length})
                     </Text>
                   </TouchableOpacity>
@@ -499,6 +564,8 @@ export default function ProductoFormModal({
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.currencyChipsRow}
+                  accessibilityRole="radiogroup"
+                  accessibilityLabel="Moneda de origen"
                 >
                   {monedasRapidas.map((mon) => {
                     const seleccionada = formulario.moneda === mon.codigo;
@@ -508,16 +575,21 @@ export default function ProductoFormModal({
                         style={[
                           styles.currencyChip,
                           seleccionada && styles.currencyChipActive,
+                          highContrast && styles.highContrastControl,
+                          seleccionada &&
+                            highContrast &&
+                            styles.highContrastSelectedChip,
                         ]}
                         onPress={() => actualizarCampo("moneda", mon.codigo)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: seleccionada }}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: seleccionada }}
                         accessibilityLabel={`Seleccionar moneda ${mon.codigo}`}
                       >
                         <Text
                           style={[
                             styles.currencyChipCode,
                             seleccionada && styles.currencyChipTextActive,
+                            highContrast && styles.highContrastText,
                           ]}
                         >
                           {mon.codigo}
@@ -527,6 +599,7 @@ export default function ProductoFormModal({
                             style={[
                               styles.currencyChipSymbol,
                               seleccionada && styles.currencyChipTextActive,
+                              highContrast && styles.highContrastText,
                             ]}
                           >
                             {mon.simbolo}
@@ -567,7 +640,14 @@ export default function ProductoFormModal({
               {/* Tarjeta de equivalente en USD, tasa, fecha y estado */}
               <View style={styles.conversionCard}>
                 <View style={styles.conversionTopRow}>
-                  <Text style={styles.conversionLabel}>Equivalente en USD</Text>
+                  <Text
+                    style={[
+                      styles.conversionLabel,
+                      highContrast && styles.highContrastText,
+                    ]}
+                  >
+                    Equivalente en USD
+                  </Text>
                   <View style={styles.conversionStatusGroup}>
                     <View
                       style={[
@@ -575,6 +655,7 @@ export default function ProductoFormModal({
                         esEnLinea
                           ? styles.statusBadgeOnline
                           : styles.statusBadgeSaved,
+                        highContrast && styles.highContrastControl,
                       ]}
                     >
                       {estadoTasa.actualizando ? (
@@ -599,6 +680,7 @@ export default function ProductoFormModal({
                           esEnLinea
                             ? styles.statusTextOnline
                             : styles.statusTextSaved,
+                        highContrast && styles.highContrastText,
                         ]}
                       >
                         {esEnLinea
@@ -615,6 +697,11 @@ export default function ProductoFormModal({
                       style={styles.refreshRateButton}
                       accessibilityRole="button"
                       accessibilityLabel="Comprobar tasa de cambio; solo consulta si venció"
+                      accessibilityState={{
+                        disabled: estadoTasa.actualizando,
+                        busy: estadoTasa.actualizando,
+                      }}
+                      hitSlop={8}
                     >
                       <Ionicons
                         name="refresh-outline"
@@ -630,22 +717,47 @@ export default function ProductoFormModal({
                     style={[
                       styles.usdAmountText,
                       !conversion.valido && styles.usdAmountMuted,
+                      highContrast && styles.highContrastText,
                     ]}
                   >
                     {conversion.equivalenteFormateado}
                   </Text>
-                  <Text style={styles.priceSavedHint}>Se guarda en price</Text>
+                  <Text
+                    style={[
+                      styles.priceSavedHint,
+                      highContrast && styles.highContrastMutedText,
+                    ]}
+                  >
+                    Se guarda en price
+                  </Text>
                 </View>
 
                 <View style={styles.conversionMetaBox}>
                   <View style={styles.conversionMetaRow}>
-                    <Text style={styles.conversionMetaLabel}>Tasa usada:</Text>
+                    <Text
+                      style={[
+                        styles.conversionMetaLabel,
+                        highContrast && styles.highContrastMutedText,
+                      ]}
+                    >
+                      Tasa usada:
+                    </Text>
                     <View style={styles.conversionMetaRight}>
-                      <Text style={styles.conversionMetaValue}>
+                      <Text
+                        style={[
+                          styles.conversionMetaValue,
+                          highContrast && styles.highContrastText,
+                        ]}
+                      >
                         {conversion.tasaPrincipalTexto}
                       </Text>
                       {conversion.tasaInversaTexto ? (
-                        <Text style={styles.conversionMetaSub}>
+                        <Text
+                          style={[
+                            styles.conversionMetaSub,
+                            highContrast && styles.highContrastMutedText,
+                          ]}
+                        >
                           ({conversion.tasaInversaTexto})
                         </Text>
                       ) : null}
@@ -653,19 +765,45 @@ export default function ProductoFormModal({
                   </View>
 
                   <View style={styles.conversionMetaRow}>
-                    <Text style={styles.conversionMetaLabel}>Fecha:</Text>
-                    <Text style={styles.conversionMetaValue}>
+                    <Text
+                      style={[
+                        styles.conversionMetaLabel,
+                        highContrast && styles.highContrastMutedText,
+                      ]}
+                    >
+                      Fecha:
+                    </Text>
+                    <Text
+                      style={[
+                        styles.conversionMetaValue,
+                        highContrast && styles.highContrastText,
+                      ]}
+                    >
                       {estadoTasa.fechaFormateada || "Cargando..."}
                     </Text>
                   </View>
                   {estadoTasa.error ? (
-                    <Text style={styles.conversionError}>
+                    <Text
+                      style={[
+                        styles.conversionError,
+                        highContrast && styles.highContrastErrorText,
+                      ]}
+                      accessibilityRole="alert"
+                      accessibilityLiveRegion="polite"
+                    >
                       No se pudo actualizar; se usan tasas locales. {estadoTasa.error}
                     </Text>
                   ) : null}
                   {estadoRed?.isConnected === false ||
                   estadoRed?.isInternetReachable === false ? (
-                    <Text style={styles.conversionError}>
+                    <Text
+                      style={[
+                        styles.conversionError,
+                        highContrast && styles.highContrastErrorText,
+                      ]}
+                      accessibilityRole="alert"
+                      accessibilityLiveRegion="polite"
+                    >
                       Sin conexión a Internet. Se usarán las tasas guardadas o el
                       respaldo local.
                     </Text>
@@ -702,29 +840,59 @@ export default function ProductoFormModal({
               </View>
 
               {Object.keys(errores).some((campo) => errores[campo]) && (
-                <Text style={styles.formErrorSummary}>
+                <Text
+                  style={[
+                    styles.formErrorSummary,
+                    highContrast && styles.highContrastErrorSummary,
+                  ]}
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                >
                   Revisa los campos marcados para guardar el producto.
                 </Text>
               )}
               {errorGuardar ? (
                 <Text
-                  style={styles.formErrorSummary}
+                  style={[
+                    styles.formErrorSummary,
+                    highContrast && styles.highContrastErrorSummary,
+                  ]}
                   accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
                 >
                   {errorGuardar}
                 </Text>
               ) : null}
 
               <TouchableOpacity
-                style={[styles.saveButton, guardando && styles.saveButtonDisabled]}
+                style={[
+                  styles.saveButton,
+                  guardando && styles.saveButtonDisabled,
+                  highContrast && styles.highContrastSaveButton,
+                ]}
                 onPress={handleGuardar}
                 disabled={guardando}
                 accessibilityRole="button"
-                accessibilityLabel="Guardar producto"
+                accessibilityLabel={
+                  guardando ? "Guardando producto" : "Guardar producto"
+                }
+                accessibilityState={{ disabled: guardando, busy: guardando }}
                 activeOpacity={0.8}
               >
-                <Text style={styles.saveButtonIcon}>✓</Text>
-                <Text style={styles.saveButtonText}>
+                <Text
+                  style={[
+                    styles.saveButtonIcon,
+                    highContrast && styles.highContrastActionText,
+                  ]}
+                >
+                  ✓
+                </Text>
+                <Text
+                  style={[
+                    styles.saveButtonText,
+                    highContrast && styles.highContrastActionText,
+                  ]}
+                >
                   {guardando ? "Guardando..." : "Guardar producto en SQLite"}
                 </Text>
               </TouchableOpacity>
@@ -733,37 +901,72 @@ export default function ProductoFormModal({
 
           {/* Enlace de atribución exigido por el proveedor */}
           <View style={styles.attributionFooter}>
-            <Text style={styles.attributionPrefix}>Tasas por: </Text>
+            <Text
+              style={[
+                styles.attributionPrefix,
+                highContrast && styles.highContrastMutedText,
+              ]}
+            >
+              Tasas por:{" "}
+            </Text>
             <TouchableOpacity
+              style={styles.attributionLinkButton}
               onPress={abrirEnlaceProveedor}
               accessibilityRole="link"
               accessibilityLabel={`${EXCHANGE_RATE_ATTRIBUTION_TEXT} (${EXCHANGE_RATE_PROVIDER_URL})`}
             >
-              <Text style={styles.attributionLink}>
+              <Text
+                style={[
+                  styles.attributionLink,
+                  highContrast && styles.highContrastText,
+                ]}
+              >
                 {EXCHANGE_RATE_ATTRIBUTION_TEXT}
               </Text>
             </TouchableOpacity>
           </View>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </AccessibleModal>
   );
 }
 
 function CampoFormulario({ icono, etiqueta, error, ...inputProps }) {
+  const { highContrast } = useAccessibilitySettings();
+
   return (
     <View style={styles.field}>
-      <Text style={styles.fieldLabel}>
+      <Text
+        style={[
+          styles.fieldLabel,
+          highContrast && styles.highContrastText,
+        ]}
+      >
         <Text style={styles.fieldIcon}>{icono} </Text>
         {etiqueta}
       </Text>
       <TextInput
         {...inputProps}
-        style={[styles.input, error && styles.inputError]}
-        placeholderTextColor="#9aa59d"
+        style={[
+          styles.input,
+          error && styles.inputError,
+          highContrast && styles.highContrastInput,
+        ]}
+        placeholderTextColor={
+          highContrast ? highContrastColors.mutedText : "#64748b"
+        }
         accessibilityLabel={etiqueta}
+        accessibilityHint={error || undefined}
       />
-      {error ? <Text style={styles.errorText}>! {error}</Text> : null}
+      {error ? (
+        <Text
+          style={styles.errorText}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+        >
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -772,6 +975,7 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     justifyContent: "flex-end",
+    alignItems: "center",
     backgroundColor: "rgba(24, 37, 32, 0.46)",
   },
   modalCard: {
@@ -780,6 +984,50 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     paddingTop: 20,
+  },
+  highContrastModalCard: {
+    borderWidth: 2,
+    borderColor: highContrastColors.text,
+  },
+  highContrastBorder: {
+    borderBottomColor: highContrastColors.border,
+    borderBottomWidth: 2,
+  },
+  highContrastText: {
+    color: highContrastColors.text,
+    fontWeight: "800",
+  },
+  highContrastMutedText: {
+    color: highContrastColors.mutedText,
+  },
+  highContrastControl: {
+    backgroundColor: highContrastColors.surface,
+    borderColor: highContrastColors.border,
+    borderWidth: 2,
+  },
+  highContrastInput: {
+    backgroundColor: highContrastColors.surface,
+    borderColor: highContrastColors.border,
+    borderWidth: 2,
+    color: highContrastColors.text,
+  },
+  highContrastSelectedChip: {
+    backgroundColor: highContrastColors.accent,
+    borderColor: highContrastColors.text,
+  },
+  highContrastActionText: {
+    color: highContrastColors.onAccent,
+  },
+  highContrastErrorText: {
+    color: highContrastColors.error,
+    fontWeight: "800",
+  },
+  highContrastErrorSummary: {
+    color: highContrastColors.text,
+    backgroundColor: highContrastColors.accent,
+    borderWidth: 2,
+    borderColor: highContrastColors.text,
+    fontWeight: "800",
   },
   modalHeader: {
     flexDirection: "row",
@@ -807,12 +1055,12 @@ const styles = StyleSheet.create({
   },
   modalTitle: { color: "#20352f", fontSize: 20, fontWeight: "800" },
   modalSubtitle: { color: "#748078", fontSize: 12, marginTop: 3 },
-  closeButton: { padding: 3, marginLeft: 10 },
+  closeButton: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", marginLeft: 6 },
   closeButtonText: { color: "#748078", fontSize: 28, lineHeight: 28 },
   formContent: { padding: 20, paddingBottom: 18 },
   field: { marginBottom: 14, flex: 1 },
-  fieldRow: { flexDirection: "row", gap: 10 },
-  halfField: { flex: 1 },
+  fieldRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  halfField: { flex: 1, minWidth: 140 },
   fieldLabel: {
     color: "#20352f",
     fontSize: 13,
@@ -837,8 +1085,10 @@ const styles = StyleSheet.create({
   },
   currencyHeaderRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 8,
   },
   verTodasMonedas: {
     color: "#1f6f5b",
@@ -854,6 +1104,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
+    minHeight: 44,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 20,
@@ -942,9 +1193,9 @@ const styles = StyleSheet.create({
     color: "#c2643d",
   },
   refreshRateButton: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "#ffffff",
     borderWidth: 1,
     borderColor: "#cfe0d7",
@@ -1021,6 +1272,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginBottom: 10,
+    minHeight: 48,
   },
   currencyListContent: {
     paddingBottom: 16,
@@ -1030,6 +1282,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingVertical: 11,
+    minHeight: 48,
     paddingHorizontal: 12,
     borderRadius: 9,
     borderWidth: 1,
@@ -1093,7 +1346,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "#1f6f5b",
     borderRadius: 10,
-    paddingVertical: 14,
+    minHeight: 48,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+  },
+  highContrastSaveButton: {
+    backgroundColor: highContrastColors.accent,
+    borderColor: highContrastColors.text,
+    borderWidth: 2,
   },
   saveButtonDisabled: {
     opacity: 0.7,
@@ -1126,5 +1386,9 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#1f6f5b",
     textDecorationLine: "underline",
+  },
+  attributionLinkButton: {
+    minHeight: 44,
+    justifyContent: "center",
   },
 });

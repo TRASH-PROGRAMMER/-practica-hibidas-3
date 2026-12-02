@@ -1,6 +1,8 @@
 import { useState, useCallback, useEffect, useMemo } from "react";
 import { View, StyleSheet, Text, TouchableOpacity, Animated, Easing } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useAccessibilitySettings } from "../context/AccessibilityContext";
+import { highContrastColors } from "../theme/accessibility";
 
 export function useToast() {
   const [toasts, setToasts] = useState([]);
@@ -31,8 +33,15 @@ export function useToast() {
 function AnimatedToast({ message, type, onPress }) {
   const fadeAnim = useMemo(() => new Animated.Value(0), []);
   const translateAnim = useMemo(() => new Animated.Value(-50), []);
+  const { reduceMotion, highContrast } = useAccessibilitySettings();
 
   useEffect(() => {
+    if (reduceMotion) {
+      fadeAnim.setValue(1);
+      translateAnim.setValue(0);
+      return;
+    }
+
     Animated.parallel([
       Animated.timing(fadeAnim, { toValue: 1, duration: 250, useNativeDriver: true }),
       Animated.timing(translateAnim, {
@@ -42,15 +51,20 @@ function AnimatedToast({ message, type, onPress }) {
         useNativeDriver: true,
       }),
     ]).start();
-  }, [fadeAnim, translateAnim]);
+  }, [fadeAnim, reduceMotion, translateAnim]);
 
   const dismiss = () => {
+    if (reduceMotion) {
+      onPress();
+      return;
+    }
+
     Animated.parallel([
       Animated.timing(fadeAnim, { toValue: 0, duration: 200, useNativeDriver: true }),
       Animated.timing(translateAnim, {
         toValue: -50,
         duration: 250,
-        easing: Easing.in(Easing.cubic),
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
     ]).start(({ finished }) => finished && onPress());
@@ -62,6 +76,9 @@ function AnimatedToast({ message, type, onPress }) {
     warning: "#c2643d",
     info: "#4338ca",
   }[type];
+  const backgroundColor = highContrast
+    ? highContrastColors.background
+    : bgColor;
 
   const iconName = {
     success: "checkmark-circle-outline",
@@ -74,15 +91,34 @@ function AnimatedToast({ message, type, onPress }) {
     <Animated.View
       style={[
         styles.toast,
-        { backgroundColor: bgColor },
-        { opacity: fadeAnim, transform: [{ translateY: translateAnim }] },
-      ]}
-      onPress={dismiss}
+          { backgroundColor },
+          highContrast && styles.highContrastToast,
+          { opacity: fadeAnim, transform: [{ translateY: translateAnim }] },
+        ]}
     >
-      <Ionicons name={iconName} size={20} color="#fff" style={{ marginRight: 10 }} />
-      <Text style={styles.toastText} numberOfLines={2}>{message}</Text>
-      <TouchableOpacity onPress={dismiss} style={styles.dismissBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-        <Ionicons name="close-outline" size={18} color="#fff" />
+        <Ionicons
+          name={iconName}
+          size={20}
+          color={highContrast ? highContrastColors.accent : "#fff"}
+          style={{ marginRight: 10 }}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        />
+        <Text
+          style={styles.toastText}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+        >
+          {message}
+        </Text>
+        <TouchableOpacity
+          onPress={dismiss}
+          style={styles.dismissBtn}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar aviso"
+        >
+          <Ionicons name="close-outline" size={18} color="#fff" />
       </TouchableOpacity>
     </Animated.View>
   );
@@ -107,7 +143,6 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     zIndex: 9999,
-    pointerEvents: "none",
   },
   toast: {
     flexDirection: "row",
@@ -123,14 +158,21 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 6,
   },
+  highContrastToast: {
+    borderColor: highContrastColors.accent,
+    borderWidth: 2,
+  },
   toastText: {
     flex: 1,
     color: "#fff",
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "500",
   },
   dismissBtn: {
-    padding: 4,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
     marginLeft: 12,
   },
 });

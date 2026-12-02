@@ -4,11 +4,11 @@ import {
   View,
   Text,
   Image,
-  Modal,
   ScrollView,
   TouchableOpacity,
   Alert,
 } from "react-native";
+import AccessibleModal from "../components/AccessibleModal";
 import * as ImagePicker from "expo-image-picker";
 import Titulo from "../components/Titulo";
 import SensorUbicacion from "../components/sensorUbicacion";
@@ -120,7 +120,11 @@ export default function PerfilScreen({ usuario, onLogout }) {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
+    >
       <Titulo
         texto="Mi cuenta"
         subtitulo={esCliente ? "Datos de contacto y acceso" : "Datos del negocio y acceso"}
@@ -196,14 +200,18 @@ export default function PerfilScreen({ usuario, onLogout }) {
         style={styles.botonLogout}
         onPress={confirmarCerrarSesion}
         activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel="Cerrar sesión"
       >
         <Text style={styles.textoLogout}>Cerrar Sesión</Text>
       </TouchableOpacity>
 
-      <Modal visible={selectorFotoVisible} transparent animationType="fade" onRequestClose={() => setSelectorFotoVisible(false)}>
+      <AccessibleModal visible={selectorFotoVisible} transparent animationType="fade" onRequestClose={() => setSelectorFotoVisible(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.photoModal}>
-            <Text style={styles.modalTitle}>Foto de perfil</Text>
+            <Text style={styles.modalTitle} accessibilityRole="header">
+              Foto de perfil
+            </Text>
             <Text style={styles.modalDescription}>
               Elige cómo quieres agregar una foto. Solo pediremos el permiso necesario para la opción que selecciones.
             </Text>
@@ -222,33 +230,57 @@ export default function PerfilScreen({ usuario, onLogout }) {
                 <Text style={styles.photoOptionDescription}>Usaremos la cámara solo durante esta acción.</Text>
               </View>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.cancelAction} onPress={() => setSelectorFotoVisible(false)} accessibilityRole="button">
+            <TouchableOpacity
+              style={styles.cancelAction}
+              onPress={() => setSelectorFotoVisible(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Cancelar cambio de foto"
+            >
               <Text style={styles.cancelActionText}>Ahora no</Text>
             </TouchableOpacity>
           </View>
         </View>
-      </Modal>
+      </AccessibleModal>
 
-      <Modal visible={vistaPreviaVisible} transparent animationType="slide" onRequestClose={() => setVistaPreviaVisible(false)}>
+      <AccessibleModal visible={vistaPreviaVisible} transparent animationType="slide" onRequestClose={() => setVistaPreviaVisible(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.previewModal}>
-            <Text style={styles.modalTitle}>Vista previa</Text>
+            <Text style={styles.modalTitle} accessibilityRole="header">
+              Vista previa
+            </Text>
             <Text style={styles.modalDescription}>Así se verá tu foto en Mi cuenta.</Text>
             {fotoPendiente ? <Image source={{ uri: fotoPendiente }} style={styles.previewImage} accessibilityLabel="Vista previa de la nueva foto" /> : null}
-            <TouchableOpacity style={styles.primaryAction} onPress={confirmarFoto} accessibilityRole="button">
+            <TouchableOpacity
+              style={styles.primaryAction}
+              onPress={confirmarFoto}
+              accessibilityRole="button"
+              accessibilityLabel="Usar esta foto de perfil"
+            >
               <Text style={styles.primaryActionText}>Usar foto</Text>
             </TouchableOpacity>
             <View style={styles.previewActions}>
-              <TouchableOpacity style={styles.secondaryAction} onPress={repetirFoto} accessibilityRole="button">
+              <TouchableOpacity
+                style={styles.secondaryAction}
+                onPress={repetirFoto}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  origenFoto === "camara" ? "Tomar otra foto" : "Elegir otra foto"
+                }
+              >
                 <Text style={styles.secondaryActionText}>{origenFoto === "camara" ? "Repetir" : "Elegir otra"}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.secondaryAction} onPress={() => setVistaPreviaVisible(false)} accessibilityRole="button">
+              <TouchableOpacity
+                style={styles.secondaryAction}
+                onPress={() => setVistaPreviaVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Cancelar vista previa"
+              >
                 <Text style={styles.secondaryActionText}>Cancelar</Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
-      </Modal>
+      </AccessibleModal>
     </ScrollView>
   );
 }
@@ -342,6 +374,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#ef4444",
     borderRadius: 10,
     paddingVertical: 14,
+    minHeight: 48,
     alignItems: "center",
   },
   textoLogout: {
@@ -359,12 +392,12 @@ const styles = StyleSheet.create({
   photoOptionCopy: { flex: 1 },
   photoOptionTitle: { color: "#20352f", fontSize: 14, fontWeight: "800" },
   photoOptionDescription: { color: "#748078", fontSize: 11, lineHeight: 16, marginTop: 4 },
-  cancelAction: { alignItems: "center", paddingVertical: 12 },
+  cancelAction: { alignItems: "center", justifyContent: "center", minHeight: 48, paddingVertical: 12 },
   cancelActionText: { color: "#748078", fontSize: 14, fontWeight: "700" },
   previewImage: { width: 210, height: 210, borderRadius: 105, marginVertical: 18, backgroundColor: "#e8ece5" },
-  primaryAction: { width: "100%", alignItems: "center", backgroundColor: "#1f6f5b", borderRadius: 10, paddingVertical: 14 },
+  primaryAction: { width: "100%", minHeight: 48, alignItems: "center", justifyContent: "center", backgroundColor: "#1f6f5b", borderRadius: 10, paddingVertical: 14 },
   primaryActionText: { color: "#fffdf8", fontSize: 14, fontWeight: "800" },
   previewActions: { flexDirection: "row", width: "100%", justifyContent: "space-between", marginTop: 10 },
-  secondaryAction: { width: "48%", alignItems: "center", borderWidth: 1, borderColor: "#d7ddd8", borderRadius: 10, paddingVertical: 12 },
+  secondaryAction: { width: "48%", minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#d7ddd8", borderRadius: 10, paddingVertical: 12 },
   secondaryActionText: { color: "#1f6f5b", fontSize: 13, fontWeight: "700" },
 });

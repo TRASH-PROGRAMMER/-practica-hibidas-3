@@ -5,6 +5,7 @@ import {
   View,
   Platform,
   StatusBar as RNStatusBar,
+  useWindowDimensions,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import * as Notifications from "expo-notifications";
@@ -20,6 +21,11 @@ import NotificacionesPush from "./src/screens/NotificacionesPush";
 import MenuInferior from "./src/components/MenuInferior";
 import { GestionProvider, useGestion } from "./src/context/GestionContext";
 import { ToastContainer, useToast } from "./src/hooks/useToast";
+import {
+  AccessibilityProvider,
+  useAccessibilitySettings,
+} from "./src/context/AccessibilityContext";
+import { highContrastColors } from "./src/theme/accessibility";
 import * as Network from "expo-network";
 import {
   appObserver,
@@ -40,6 +46,8 @@ Notifications.setNotificationHandler({
 function AppContent({ isLoggedIn, usuario, pantallaActual, setPantallaActual, onLogin, onLogout }) {
   const { reiniciarEstado } = useGestion();
   const networkEventReceived = useRef(false);
+  const { width } = useWindowDimensions();
+  const { highContrast } = useAccessibilitySettings();
 
   useEffect(() => {
     const unsubscribe = appObserver.subscribe((event) => {
@@ -132,19 +140,31 @@ function AppContent({ isLoggedIn, usuario, pantallaActual, setPantallaActual, on
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar style="dark" />
+    <SafeAreaView
+      style={[
+        styles.safeArea,
+        highContrast && { backgroundColor: highContrastColors.background },
+      ]}
+    >
+      <StatusBar style={highContrast ? "light" : "dark"} />
 
       {!isLoggedIn ? (
         <LoginScreen onLogin={handleLogin} />
       ) : (
-        <View style={styles.container}>
-          <View style={styles.screenContainer}>{renderPantalla()}</View>
-          <MenuInferior
-            pantallaActual={pantallaActual}
-            setPantallaActual={setPantallaActual}
-            esCliente={usuario?.rol === "Cliente"}
-          />
+        <View
+          style={[
+            styles.container,
+            highContrast && { backgroundColor: highContrastColors.background },
+          ]}
+        >
+          <View style={[styles.appColumn, { width: Math.min(width, 960) }]}>
+            <View style={styles.screenContainer}>{renderPantalla()}</View>
+            <MenuInferior
+              pantallaActual={pantallaActual}
+              setPantallaActual={setPantallaActual}
+              esCliente={usuario?.rol === "Cliente"}
+            />
+          </View>
         </View>
       )}
     </SafeAreaView>
@@ -179,18 +199,20 @@ export default function App() {
   };
 
   return (
-    <GestionProvider>
-      <ToastProvider>
-        <AppContent
-          isLoggedIn={isLoggedIn}
-          usuario={usuario}
-          pantallaActual={pantallaActual}
-          setPantallaActual={setPantallaActual}
-          onLogin={handleLogin}
-          onLogout={handleLogout}
-        />
-      </ToastProvider>
-    </GestionProvider>
+    <AccessibilityProvider>
+      <GestionProvider>
+        <ToastProvider>
+          <AppContent
+            isLoggedIn={isLoggedIn}
+            usuario={usuario}
+            pantallaActual={pantallaActual}
+            setPantallaActual={setPantallaActual}
+            onLogin={handleLogin}
+            onLogout={handleLogout}
+          />
+        </ToastProvider>
+      </GestionProvider>
+    </AccessibilityProvider>
   );
 }
 
@@ -203,6 +225,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#f8fafc",
+    alignItems: "center",
+  },
+  appColumn: {
+    flex: 1,
+    alignSelf: "center",
   },
   screenContainer: {
     flex: 1,

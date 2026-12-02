@@ -1,7 +1,6 @@
 import React from "react";
 import {
   FlatList,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -11,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import AccessibleModal from "./AccessibleModal";
 import { useSolicitudes } from "../hooks/useSolicitudes";
 
 /**
@@ -295,7 +295,7 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
       />
 
       {/* Modal Visor de Base de Datos SQLite */}
-      <Modal
+      <AccessibleModal
         visible={visorModalVisible}
         animationType="slide"
         transparent
@@ -381,7 +381,7 @@ export default function SolicitudesLocales({ scrollEnabled = false }) {
             </ScrollView>
           </View>
         </View>
-      </Modal>
+      </AccessibleModal>
     </View>
   );
 }
